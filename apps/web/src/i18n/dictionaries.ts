@@ -1,0 +1,232 @@
+/**
+ * UI dictionaries, English (default) and German. User content — project names, notes,
+ * instructions — is never translated; it stays in the language it was written in.
+ *
+ * The German dictionary is typed `Record<MessageKey, string>` so a key missing from it
+ * is a compile error, not a blank button.
+ */
+
+export const en = {
+  "app.name": "Oversight",
+
+  "nav.projects": "Projects",
+  "nav.tasks": "Tasks",
+  "nav.calendar": "Calendar",
+  "nav.settings": "Settings",
+
+  "common.save": "Save",
+  "common.cancel": "Cancel",
+  "common.delete": "Delete",
+  "common.edit": "Edit",
+  "common.create": "Create",
+  "common.close": "Close",
+  "common.loading": "Loading…",
+  "common.optional": "optional",
+  "common.none": "None",
+  "common.back": "Back",
+  "common.confirmDelete": "Delete this? This cannot be undone.",
+
+  "projects.title": "Projects",
+  "projects.new": "New project",
+  "projects.name": "Name",
+  "projects.namePlaceholder": "e.g. Kitchen renovation",
+  "projects.description": "Description",
+  "projects.status": "Status",
+  "projects.category": "Category",
+  "projects.noCategory": "No category",
+  "projects.empty": "No projects yet.",
+  "projects.emptyHint": "Create your first project to start organizing tasks.",
+  "projects.openBoard": "Open board",
+  "projects.deleteHint": "Its tasks become standalone todos.",
+
+  "projectStatus.active": "Active",
+  "projectStatus.on_hold": "On hold",
+  "projectStatus.completed": "Completed",
+  "projectStatus.archived": "Archived",
+
+  "tasks.title": "Tasks",
+  "tasks.new": "New task",
+  "tasks.taskTitle": "Title",
+  "tasks.titlePlaceholder": "e.g. Buy tiles",
+  "tasks.description": "Description",
+  "tasks.instructions": "Instructions",
+  "tasks.instructionsHint": "How to do it, step by step.",
+  "tasks.status": "Status",
+  "tasks.priority": "Priority",
+  "tasks.project": "Project",
+  "tasks.noProject": "Standalone (no project)",
+  "tasks.dueDate": "Due date",
+  "tasks.scheduledAt": "Scheduled",
+  "tasks.empty": "No tasks match.",
+  "tasks.allProjects": "All projects",
+  "tasks.allStatuses": "All statuses",
+  "tasks.filterProject": "Project",
+  "tasks.filterStatus": "Status",
+  "tasks.notes": "Progress notes",
+  "tasks.addNote": "Add a note",
+  "tasks.notePlaceholder": "What happened? What is next?",
+  "tasks.links": "Knowledge sources",
+  "tasks.addLink": "Add link",
+  "tasks.linkUrl": "URL",
+  "tasks.linkTitle": "Title",
+  "tasks.linkNote": "Why it matters",
+  "tasks.noNotes": "No notes yet.",
+  "tasks.noLinks": "No links yet.",
+  "tasks.standalone": "Standalone",
+  "tasks.deleteHint": "Its notes and links are kept.",
+
+  "taskStatus.backlog": "Backlog",
+  "taskStatus.todo": "To do",
+  "taskStatus.in_progress": "In progress",
+  "taskStatus.on_hold": "On hold",
+  "taskStatus.done": "Done",
+
+  "priority.none": "None",
+  "priority.low": "Low",
+  "priority.medium": "Medium",
+  "priority.high": "High",
+
+  "categories.title": "Categories",
+  "categories.new": "New category",
+  "categories.name": "Name",
+  "categories.namePlaceholder": "e.g. Home",
+  "categories.color": "Color",
+  "categories.empty": "No categories yet.",
+
+  "calendar.title": "Calendar",
+  "calendar.today": "Today",
+  "calendar.previous": "Previous month",
+  "calendar.next": "Next month",
+  "calendar.empty": "Nothing scheduled or due this month.",
+  "calendar.due": "Due",
+
+  "settings.title": "Settings",
+  "settings.language": "Language",
+  "settings.languageHint": "Applies to the interface only. Your content stays in the language you write it in.",
+  "settings.english": "English",
+  "settings.german": "German",
+
+  "errors.loadFailed": "Could not load. Is the API running?",
+  "errors.saveFailed": "Could not save.",
+  "errors.notFound": "Not found.",
+  "errors.retry": "Retry",
+} as const;
+
+export type MessageKey = keyof typeof en;
+export type Locale = "en" | "de";
+
+export const de: Record<MessageKey, string> = {
+  "app.name": "Oversight",
+
+  "nav.projects": "Projekte",
+  "nav.tasks": "Aufgaben",
+  "nav.calendar": "Kalender",
+  "nav.settings": "Einstellungen",
+
+  "common.save": "Speichern",
+  "common.cancel": "Abbrechen",
+  "common.delete": "Löschen",
+  "common.edit": "Bearbeiten",
+  "common.create": "Erstellen",
+  "common.close": "Schließen",
+  "common.loading": "Laden…",
+  "common.optional": "optional",
+  "common.none": "Keine",
+  "common.back": "Zurück",
+  "common.confirmDelete": "Wirklich löschen? Das kann nicht rückgängig gemacht werden.",
+
+  "projects.title": "Projekte",
+  "projects.new": "Neues Projekt",
+  "projects.name": "Name",
+  "projects.namePlaceholder": "z. B. Küchenrenovierung",
+  "projects.description": "Beschreibung",
+  "projects.status": "Status",
+  "projects.category": "Kategorie",
+  "projects.noCategory": "Keine Kategorie",
+  "projects.empty": "Noch keine Projekte.",
+  "projects.emptyHint": "Erstelle dein erstes Projekt, um Aufgaben zu organisieren.",
+  "projects.openBoard": "Board öffnen",
+  "projects.deleteHint": "Seine Aufgaben werden eigenständige Todos.",
+
+  "projectStatus.active": "Aktiv",
+  "projectStatus.on_hold": "Pausiert",
+  "projectStatus.completed": "Abgeschlossen",
+  "projectStatus.archived": "Archiviert",
+
+  "tasks.title": "Aufgaben",
+  "tasks.new": "Neue Aufgabe",
+  "tasks.taskTitle": "Titel",
+  "tasks.titlePlaceholder": "z. B. Fliesen kaufen",
+  "tasks.description": "Beschreibung",
+  "tasks.instructions": "Anleitung",
+  "tasks.instructionsHint": "Wie man es macht, Schritt für Schritt.",
+  "tasks.status": "Status",
+  "tasks.priority": "Priorität",
+  "tasks.project": "Projekt",
+  "tasks.noProject": "Eigenständig (kein Projekt)",
+  "tasks.dueDate": "Fälligkeitsdatum",
+  "tasks.scheduledAt": "Geplant",
+  "tasks.empty": "Keine passenden Aufgaben.",
+  "tasks.allProjects": "Alle Projekte",
+  "tasks.allStatuses": "Alle Status",
+  "tasks.filterProject": "Projekt",
+  "tasks.filterStatus": "Status",
+  "tasks.notes": "Fortschrittsnotizen",
+  "tasks.addNote": "Notiz hinzufügen",
+  "tasks.notePlaceholder": "Was ist passiert? Was kommt als Nächstes?",
+  "tasks.links": "Wissensquellen",
+  "tasks.addLink": "Link hinzufügen",
+  "tasks.linkUrl": "URL",
+  "tasks.linkTitle": "Titel",
+  "tasks.linkNote": "Warum er wichtig ist",
+  "tasks.noNotes": "Noch keine Notizen.",
+  "tasks.noLinks": "Noch keine Links.",
+  "tasks.standalone": "Eigenständig",
+  "tasks.deleteHint": "Notizen und Links bleiben erhalten.",
+
+  "taskStatus.backlog": "Backlog",
+  "taskStatus.todo": "Zu tun",
+  "taskStatus.in_progress": "In Arbeit",
+  "taskStatus.on_hold": "Pausiert",
+  "taskStatus.done": "Erledigt",
+
+  "priority.none": "Keine",
+  "priority.low": "Niedrig",
+  "priority.medium": "Mittel",
+  "priority.high": "Hoch",
+
+  "categories.title": "Kategorien",
+  "categories.new": "Neue Kategorie",
+  "categories.name": "Name",
+  "categories.namePlaceholder": "z. B. Zuhause",
+  "categories.color": "Farbe",
+  "categories.empty": "Noch keine Kategorien.",
+
+  "calendar.title": "Kalender",
+  "calendar.today": "Heute",
+  "calendar.previous": "Voriger Monat",
+  "calendar.next": "Nächster Monat",
+  "calendar.empty": "Diesen Monat ist nichts geplant oder fällig.",
+  "calendar.due": "Fällig",
+
+  "settings.title": "Einstellungen",
+  "settings.language": "Sprache",
+  "settings.languageHint": "Gilt nur für die Oberfläche. Deine Inhalte bleiben in der Sprache, in der du sie schreibst.",
+  "settings.english": "Englisch",
+  "settings.german": "Deutsch",
+
+  "errors.loadFailed": "Laden fehlgeschlagen. Läuft die API?",
+  "errors.saveFailed": "Speichern fehlgeschlagen.",
+  "errors.notFound": "Nicht gefunden.",
+  "errors.retry": "Erneut versuchen",
+};
+
+export const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, de };
+
+export const locales: { id: Locale; label: MessageKey }[] = [
+  { id: "en", label: "settings.english" },
+  { id: "de", label: "settings.german" },
+];
+
+/** BCP-47 tag for Intl formatting. */
+export const intlLocale = (locale: Locale): string => (locale === "de" ? "de-DE" : "en-US");

@@ -1,0 +1,126 @@
+/** `/settings`: language, and category management. */
+
+import { useQuery } from "@tanstack/react-query";
+import { createFileRoute } from "@tanstack/react-router";
+import { useState } from "react";
+
+import { categoriesQuery, useCreateCategory, useDeleteCategory } from "@/api/queries";
+import { ErrorNote, Field, buttonClass, inputClass } from "@/components/ui";
+import { locales } from "@/i18n/dictionaries";
+import { useLocale, useT } from "@/i18n/locale";
+
+const SettingsPage = () => {
+  const t = useT();
+  const { locale, setLocale } = useLocale();
+
+  const categories = useQuery(categoriesQuery);
+  const createCategory = useCreateCategory();
+  const deleteCategory = useDeleteCategory();
+
+  const [name, setName] = useState("");
+  const [color, setColor] = useState("#6366f1");
+  const [error, setError] = useState<string | null>(null);
+
+  const addCategory = async () => {
+    if (name.trim() === "") {
+      return;
+    }
+    setError(null);
+    try {
+      await createCategory.mutateAsync({ name: name.trim(), color });
+      setName("");
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+
+  return (
+    <div className="flex max-w-2xl flex-col gap-8">
+      <h1 className="text-2xl font-semibold">{t("settings.title")}</h1>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("settings.language")}</h2>
+        <div className="flex gap-3">
+          {locales.map(({ id, label }) => (
+            <label
+              key={id}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 ${
+                locale === id
+                  ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950"
+                  : "border-gray-300 dark:border-gray-600"
+              }`}
+            >
+              <input
+                type="radio"
+                name="locale"
+                value={id}
+                checked={locale === id}
+                onChange={() => setLocale(id)}
+                className="accent-indigo-600"
+              />
+              <span className="text-sm">{t(label)}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.languageHint")}</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("categories.title")}</h2>
+        {error !== null && <ErrorNote message={error} />}
+        <ul className="flex flex-col gap-2">
+          {categories.data?.map((category) => (
+            <li
+              key={category.id}
+              className="flex items-center justify-between rounded-lg border border-gray-200 bg-white px-4 py-2 dark:border-gray-700 dark:bg-gray-900"
+            >
+              <span className="flex items-center gap-2 text-sm">
+                <span className="h-3 w-3 rounded-full" style={{ backgroundColor: category.color }} />
+                {category.name}
+              </span>
+              <button
+                type="button"
+                className="text-xs text-gray-400 hover:text-red-600"
+                onClick={() => void deleteCategory.mutateAsync(category.id)}
+                aria-label={t("common.delete")}
+              >
+                ✕
+              </button>
+            </li>
+          ))}
+          {categories.data?.length === 0 && <li className="text-sm text-gray-400">{t("categories.empty")}</li>}
+        </ul>
+        <div className="flex items-end gap-2">
+          <Field label={t("categories.name")}>
+            <input
+              className={inputClass}
+              placeholder={t("categories.namePlaceholder")}
+              value={name}
+              onChange={(event) => setName(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  void addCategory();
+                }
+              }}
+            />
+          </Field>
+          <Field label={t("categories.color")}>
+            <input
+              type="color"
+              className="h-9 w-14 cursor-pointer rounded border border-gray-300 dark:border-gray-600"
+              value={color}
+              onChange={(event) => setColor(event.target.value)}
+            />
+          </Field>
+          <button type="button" className={buttonClass} onClick={() => void addCategory()}>
+            {t("categories.new")}
+          </button>
+        </div>
+      </section>
+    </div>
+  );
+};
+
+export const Route = createFileRoute("/_app/settings/")({
+  component: SettingsPage,
+});

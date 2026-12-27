@@ -1,0 +1,190 @@
+"""``/api/tasks``: task CRUD, kanban moves, and a task's notes."""
+
+from datetime import date, datetime
+from typing import Annotated, Literal
+from uuid import UUID
+
+from fastapi import APIRouter, HTTPException, Query, Response
+from pydantic import BaseModel, ConfigDict, Field
+
+from db.accessors import categories as category_accessors
+from db.accessors import notes as note_accessors
+from db.accessors import projects as project_accessors
+from db.accessors import tasks as task_accessors
+from db.models.notes import Note
+from db.models.tasks import Task
+
+from ._deps import CurrentUserDep, SessionDep
+
+router = APIRouter(tags=["tasks"])
+
+TaskStatus = Literal["backlog", "todo", "in_progress", "on_hold", "done"]
+TaskPriority = Literal["none", "low", "medium", "high"]
+
+
+class TaskCreate(BaseModel):
+    title: str = Field(min_length=1, max_length=300)
+    project_id: UUID | None = None
+    category_id: UUID | None = None
+    description: str | None = None
+    instructions: str | None = None
+    status: TaskStatus = "backlog"
+    priority: TaskPriority = "none"
+    due_date: date | None = None
+    scheduled_at: datetime | None = None
+    # Absent: appended at the bottom of the status column.
+    position: float | None = None
+
+
+class TaskPatch(BaseModel):
+    title: str | None = Field(default=None, min_length=1, max_length=300)
+    project_id: UUID | None = None
+    category_id: UUID | None = None
+    description: str | None = None
+    instructions: str | None = None
+    status: TaskStatus | None = None
+    priority: TaskPriority | None = None
+    due_date: date | None = None
+    scheduled_at: datetime | None = None
+    position: float | None = None
+
+
+class TaskPosition(BaseModel):
+    """A kanban move: the column and the fractional position within it."""
+
+    status: TaskStatus
+    position: float
+
+
+class TaskOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID | None
+    category_id: UUID | None
+    title: str
+    description: str | None
+    instructions: str | None
+    status: TaskStatus
+    priority: TaskPriority
+    position: float
+    due_date: date | None
+    scheduled_at: datetime | None
+    completed_at: datetime | None
+    created_at: datetime
+    updated_at: datetime
+
+
+class NoteCreate(BaseModel):
+    body: str = Field(min_length=1)
+
+
+class NoteOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    project_id: UUID | None
+    task_id: UUID | None
+    body: str
+    created_at: datetime
+    updated_at: datetime
+
+
+async def _owned_task(session: SessionDep, user: CurrentUserDep, task_id: UUID) -> Task:
+    task = await task_accessors.get_task(session, user.id, task_id)
+    if task is None:
+        raise HTTPException(status_code=404, detail="task_not_found")
+    return task
+
+
+async def _check_references(
+    session: SessionDep, user: CurrentUserDep, project_id: UUID | None, category_id: UUID | None
+) -> None:
+    if project_id is not None and await project_accessors.get_project(session, user.id, project_id) is None:
+        raise HTTPException(status_code=400, detail="project_not_found")
+    if category_id is not None and await category_accessors.get_category(session, user.id, category_id) is None:
+        raise HTTPException(status_code=400, detail="category_not_found")
+
+
+@router.get("", operation_id="list_tasks", summary="List tasks with filters")
+async def list_tasks(
+    session: SessionDep,
+    user: CurrentUserDep,
+    project_id: UUID | None = None,
+    status: TaskStatus | None = None,
+    category_id: UUID | None = None,
+    priority: TaskPriority | None = None,
+    due_before: date | None = None,
+    due_after: date | None = None,
+    limit: Annotated[int, Query(ge=1, le=200)] = 50,
+    offset: Annotated[int, Query(ge=0)] = 0,
+) -> list[TaskOut]:
+    rows = await task_accessors.list_tasks(
+        session,
+        user.id,
+        project_id=project_id,
+        status=status,
+        category_id=category_id,
+        priority=priority,
+        due_before=due_before,
+        due_after=due_after,
+        limit=limit,
+        offset=offset,
+    )
+    return [TaskOut.model_validate(row) for row in rows]
+
+
+@router.post("", operation_id="create_task", status_code=201, summary="Create a task")
+async def create_task(payload: TaskCreate, session: SessionDep, user: CurrentUserDep) -> TaskOut:
+    await _check_references(session, user, payload.project_id, payload.category_id)
+    data = payload.model_dump()
+    if data["position"] is None:
+        data["position"] = await task_accessors.next_position(session, user.id, data["status"])
+    task = Task(owner_id=user.id, **data)
+    return TaskOut.model_validate(await task_accessors.insert(session, task))
+
+
+@router.get("/{task_id}", operation_id="get_task", summary="Get one task")
+async def get_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> TaskOut:
+    return TaskOut.model_validate(await _owned_task(session, user, task_id))
+
+
+@router.patch("/{task_id}", operation_id="update_task", summary="Update a task")
+async def update_task(task_id: UUID, payload: TaskPatch, session: SessionDep, user: CurrentUserDep) -> TaskOut:
+    task = await _owned_task(session, user, task_id)
+    await _check_references(session, user, payload.project_id, payload.category_id)
+    for key, value in payload.model_dump(exclude_unset=True).items():
+        setattr(task, key, value)
+    return TaskOut.model_validate(await task_accessors.save(session, task))
+
+
+@router.patch("/{task_id}/position", operation_id="move_task", summary="Move a task on the kanban board")
+async def move_task(task_id: UUID, payload: TaskPosition, session: SessionDep, user: CurrentUserDep) -> TaskOut:
+    task = await _owned_task(session, user, task_id)
+    task.status = payload.status
+    task.position = payload.position
+    return TaskOut.model_validate(await task_accessors.save(session, task))
+
+
+@router.delete("/{task_id}", operation_id="delete_task", status_code=204, summary="Delete a task")
+async def delete_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
+    # Notes and links referencing the task keep existing; their task reference is
+    # ON DELETE SET NULL.
+    await task_accessors.delete(session, await _owned_task(session, user, task_id))
+    return Response(status_code=204)
+
+
+@router.get("/{task_id}/notes", operation_id="list_task_notes", summary="A task's progress notes")
+async def list_task_notes(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> list[NoteOut]:
+    await _owned_task(session, user, task_id)
+    rows = await note_accessors.list_notes(session, user.id, task_id=task_id)
+    return [NoteOut.model_validate(row) for row in rows]
+
+
+@router.post("/{task_id}/notes", operation_id="create_task_note", status_code=201, summary="Comment on progress")
+async def create_task_note(
+    task_id: UUID, payload: NoteCreate, session: SessionDep, user: CurrentUserDep
+) -> NoteOut:
+    await _owned_task(session, user, task_id)
+    note = Note(owner_id=user.id, task_id=task_id, body=payload.body)
+    return NoteOut.model_validate(await note_accessors.insert(session, note))

@@ -1,0 +1,281 @@
+# Design Document — Oversight
+
+Personal project & task oversight app. Documents, plans and orders projects and todos
+(home tasks, programming projects, hobbies), tracks status and progress, and visualizes
+everything. Built iteratively: this document is the spec; each phase below is built and
+reviewed before the next begins.
+
+- **Status:** draft, under review
+- **Stack (fixed by scaffold):** FastAPI backend (`apps/api`), TanStack Start frontend
+  (`apps/web`: TanStack Router + Query, Vite, Tailwind), Postgres via `packages/py/db`
+  (SQLModel + SQLAlchemy async + Alembic), NX + bun/uv workspaces.
+
+---
+
+## 1. Vision
+
+A single place to:
+
+- **Document, plan and order projects and todos** — home tasks, programming projects,
+  hobby activities; anything with a status and further todos.
+- **Visualize and categorize** projects and tasks (kanban board, list/table, calendar).
+- **Document recurring activities** — both repeating tasks and habit-style tracking.
+- **Connect to a calendar** (Apple Calendar) to plan activities.
+- **Save notes and comment on progress** per project/task.
+- **Link knowledge sources** and **document instructions** for tasks.
+- **Bilingual UI**: English (default) and German.
+- **Multi-user-ready**: personal use in v1, but designed so multi-user can be added
+  without schema migrations.
+
+## 2. Decisions (agreed)
+
+| Topic | Decision |
+|---|---|
+| Primary user | Single user in v1; multi-user-ready schema from day one |
+| Calendar | Apple Calendar via CalDAV — designed now, built in phase 3 |
+| Recurring | Both: repeating tasks (auto-generated instances) and habit tracking |
+| Bilingual | UI chrome only (en/de); user content stays in the language it was written in |
+| v1 views | Kanban board, list/table, calendar view (internal dates, no provider sync yet) |
+| AuthN (later) | Delegate to the Mistral Apps platform gateway identity, not a custom login |
+
+## 3. Phases
+
+| Phase | Scope | Depends on |
+|---|---|---|
+| **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — |
+| **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 |
+| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) |
+| **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 |
+
+Phase 1 is the current build target. Everything below marks its phase where relevant.
+
+---
+
+## 4. Data model
+
+Conventions: SQLModel models in `packages/py/db`, Alembic migrations, async sessions.
+**Every user-data table carries `owner_id`** (multi-user-ready). In v1 a single default
+user is seeded and all queries are scoped through a `current_user` FastAPI dependency
+that returns it — phase 4 swaps the dependency's implementation, not the schema.
+
+### 4.1 `users`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| email | str, nullable | null in v1; filled in phase 4 |
+| display_name | str | |
+| locale | str | `en` (default) or `de` |
+| created_at | timestamptz | |
+
+### 4.2 `categories` — categorize projects and tasks
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | indexed |
+| name | str | unique per owner |
+| color | str | hex, for UI chips |
+| created_at | timestamptz | |
+
+### 4.3 `projects`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | indexed |
+| category_id | UUID FK categories, nullable | |
+| name | str | |
+| description | text (markdown), nullable | |
+| status | enum | `active` / `on_hold` / `completed` / `archived` |
+| color | str, nullable | hex, UI accent |
+| position | float | manual ordering in lists (fractional indexing) |
+| created_at / updated_at | timestamptz | |
+
+### 4.4 `tasks`
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | indexed |
+| project_id | UUID FK projects, nullable | null = standalone todo |
+| category_id | UUID FK categories, nullable | overrides project category |
+| title | str | |
+| description | text (markdown), nullable | what it is |
+| instructions | text (markdown), nullable | how to do it (step-by-step) |
+| status | enum | `backlog` / `todo` / `in_progress` / `on_hold` / `done` — the kanban columns |
+| priority | enum | `none` / `low` / `medium` / `high` |
+| position | float | ordering within a status column (fractional indexing for drag-and-drop) |
+| due_date | date, nullable | deadline |
+| scheduled_at | timestamptz, nullable | planned moment — feeds the calendar view and phase-3 sync |
+| recurrence_rule_id | UUID FK recurrence_rules, nullable | phase 2 |
+| recurrence_parent_id | UUID FK tasks, nullable | phase 2: instance generated from a recurring task |
+| calendar_event_uid / calendar_etag | str, nullable | phase 3: CalDAV sync identity |
+| created_at / updated_at / completed_at | timestamptz | |
+
+### 4.5 `notes` — progress comments and standalone notes
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | indexed |
+| project_id | UUID FK projects, nullable | |
+| task_id | UUID FK tasks, nullable | |
+| body | text (markdown) | progress comments live here |
+| created_at / updated_at | timestamptz | |
+
+A note with both parents null is a standalone note. Notes are append-oriented:
+commenting on progress = adding notes to a task/project.
+
+### 4.6 `links` — knowledge sources
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | indexed |
+| project_id / task_id | UUID FK, nullable | attach to either |
+| url | str | |
+| title | str, nullable | defaults to URL host |
+| note | str, nullable | why this link matters |
+| created_at | timestamptz | |
+
+### 4.7 `recurrence_rules` (phase 2)
+| Column | Type | Notes |
+|---|---|---|
+| id | UUID PK | |
+| owner_id | UUID FK users | |
+| rrule | str | RFC 5545 recurrence rule, e.g. `FREQ=WEEKLY;BYDAY=MO,WE` |
+| start_date | date | first occurrence |
+| end_date / count | nullable | optional bound |
+
+Repeating task = a `tasks` row with `recurrence_rule_id`. Completing an instance
+spawns the next occurrence (new `tasks` row with `recurrence_parent_id` set);
+the template task stays in `backlog` and is not shown on boards directly.
+
+### 4.8 `habits` + `habit_entries` (phase 2)
+`habits`: id, owner_id, name, description, rrule (schedule), color, archived_at.
+`habit_entries`: id, habit_id, entry_date, status (`done` / `skipped`), note, created_at.
+Streaks and completion rates are computed from entries, not stored.
+
+---
+
+## 5. API design
+
+FastAPI routers auto-discovered from `apps/api/src/api/routers/api/**`. All routes
+under `/api`. The web app consumes them via the OpenAPI-generated client
+(`bunx nx run fastapi-tanstack-start:gen-types` after any API change) + TanStack Query.
+
+All list endpoints are owner-scoped and support pagination (`limit`/`offset`, defaults
+50/0). Errors return machine-readable codes; the frontend maps codes to localized
+messages (see §7).
+
+### Phase 1
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/me` | current user (v1: the seeded default user) |
+| `GET/POST /api/projects`, `GET/PATCH/DELETE /api/projects/{id}` | project CRUD; list filters: `status`, `category_id` |
+| `GET/POST /api/categories`, `PATCH/DELETE /api/categories/{id}` | category CRUD |
+| `GET/POST /api/tasks`, `GET/PATCH/DELETE /api/tasks/{id}` | task CRUD; list filters: `project_id`, `status`, `category_id`, `priority`, `due_before/after`, `scheduled_before/after` |
+| `PATCH /api/tasks/{id}/position` | kanban move: `{status, position}` — called on drag-and-drop |
+| `GET/POST /api/tasks/{id}/notes`, `PATCH/DELETE /api/notes/{id}` | progress comments |
+| `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
+| `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
+
+### Phase 2
+| Endpoint | Purpose |
+|---|---|
+| `POST /api/tasks/{id}/complete` | complete + spawn next recurrence instance |
+| `GET/POST /api/recurrence-rules`, `PATCH/DELETE /api/recurrence-rules/{id}` | rule CRUD |
+| `GET/POST /api/habits`, `GET/PATCH/DELETE /api/habits/{id}` | habit CRUD |
+| `GET/POST /api/habits/{id}/entries`, `DELETE /api/habit-entries/{id}` | check-ins |
+| `GET /api/habits/{id}/stats` | streaks, completion rate |
+
+### Phase 3 (Apple Calendar)
+| Endpoint | Purpose |
+|---|---|
+| `GET/POST/DELETE /api/calendar/connection` | CalDAV account (server URL, app-specific password — stored in the secrets store, never plaintext in Postgres) |
+| `POST /api/calendar/sync` | pull/push sync; tasks carry `calendar_event_uid`/`calendar_etag` |
+
+### Phase 4
+| Endpoint | Purpose |
+|---|---|
+| `GET /api/me` | now resolves the gateway identity headers instead of the default user |
+
+---
+
+## 6. Frontend — screens & components
+
+File-based routes in `apps/web/src/routes/`. A pathless layout route (`_app.tsx`) provides
+the header/nav + language switcher. Server state via TanStack Query against the
+generated client; optimistic updates for task moves and check-ins.
+
+| Route | Screen | Key components |
+|---|---|---|
+| `/` | redirects to `/projects` (uses the scaffold's `landingPath` convention) | — |
+| `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
+| `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, notes thread, links, recurrence), `NoteComposer`, `LinkList` |
+| `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), sortable table, inline status change |
+| `/calendar` | month calendar of scheduled/due tasks | `CalendarGrid`, day cell with task chips, click → task detail |
+| `/habits` (phase 2) | habit list + today check-in | `HabitCard` with streak flame, check-in button, `HabitHistory` |
+| `/settings` | language switch (en/de); phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, `CalendarConnectionForm` |
+
+Drag-and-drop: on drop, compute the new fractional `position` between neighbors and
+call `PATCH /api/tasks/{id}/position` with an optimistic TanStack Query update.
+
+---
+
+## 7. i18n design (bilingual UI)
+
+- Dictionaries: `apps/web/src/i18n/en.ts` and `de.ts`, typed from the `en` shape so
+  missing German keys are a compile error. A `useT()` hook returns `t(key)`.
+- Locale stored in a `locale` cookie (default `en`), switched in the header/settings;
+  the root document's `lang` attribute follows it (the scaffold already renders
+  `lang`/`dir` from root texts — build on that plumbing).
+- Dates, times and numbers formatted with `Intl.*` using the active locale; timestamps
+  stored in UTC, displayed in the browser's timezone.
+- Backend returns error **codes**, never localized strings; the frontend dictionary
+  maps codes to messages.
+- User content (project names, notes, instructions) is not translated — it stays in
+  the language it was written in.
+
+---
+
+## 8. Phase 3 — Apple Calendar (CalDAV) design notes
+
+- iCloud CalDAV endpoint: `https://caldav.icloud.com`; auth with Apple ID + an
+  **app-specific password** (Apple requires this for CalDAV).
+- Discovery: `PROPFIND` principal → calendar-home → choose the target calendar.
+- Mapping: a task with `scheduled_at` ↔ one `VEVENT` (`UID` stored in
+  `calendar_event_uid`, `DTSTAMP`/`SEQUENCE` tracked via `calendar_etag`);
+  `due_date` maps to the event end or a `DUE`-style all-day event (decide during build).
+- Recurring tasks (phase 2) map to `VEVENT` with `RRULE` from `recurrence_rules.rrule`.
+- Sync: periodic + on-demand (`POST /api/calendar/sync`); two-way, conflict rule:
+  last-write-wins by `updated_at` vs. event `LAST-MODIFIED`, with the losing change
+  recorded as a note on the task.
+- Credentials live in the app's secrets store (the scaffold has `MISTRAL_SECRETS_ENABLED`),
+  never in Postgres plaintext.
+
+## 9. Phase 4 — multi-user design notes
+
+- No schema changes: every table already has `owner_id` and all queries are scoped.
+- The Mistral Apps dev/deployed gateway already authenticates visitors (Mistral
+  sign-in wall); phase 4 wires the `current_user` dependency to the gateway's
+  identity headers (the scaffold has `configure/gateway_token.py` for exactly this)
+  instead of returning the seeded default user.
+- `users.email`/`display_name` get populated from the identity on first request.
+
+---
+
+## 10. Non-functional expectations
+
+- **Tests:** pytest for API routers (`apps/api/tests/` conventions), component tests
+  for web screens; `bun run check` must pass before any phase is called done.
+- **Migrations:** every schema change ships as an Alembic revision in `packages/py/db`.
+- **Skills:** load the `fastapi` skill before backend work and the `tanstack-start`
+  skill before frontend work (per AGENTS.md).
+- **Markdown** rendering for descriptions/instructions/notes (sanitized).
+
+## 11. Review log
+
+Resolved during design review:
+
+1. Standalone todos without a project — confirmed (`tasks.project_id` nullable).
+2. Task statuses — `on_hold` added (same word as the project status): `backlog / todo / in_progress / on_hold / done`.
+3. Standalone notes — confirmed (a note with both parents null).
+4. Habits — binary `done`/`skipped` check-ins, no countable targets.
+5. Calendar view — month only in v1.
+6. `due_date` ↔ all-day event mapping — deferred to the phase 3 build.

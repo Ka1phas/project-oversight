@@ -1,0 +1,330 @@
+/**
+ * The task detail modal: edit every field, comment on progress, attach knowledge
+ * sources, delete. Shared by the board, the task list and the calendar.
+ */
+
+import { useQuery } from "@tanstack/react-query";
+import { useEffect, useState } from "react";
+
+import {
+  categoriesQuery,
+  linksQuery,
+  projectsQuery,
+  taskNotesQuery,
+  taskQuery,
+  taskPriorities,
+  taskStatuses,
+  useCreateLink,
+  useCreateTaskNote,
+  useDeleteLink,
+  useDeleteTask,
+  useUpdateTask,
+} from "@/api/queries";
+import type { TaskPriority, TaskStatus } from "@/api/queries";
+import { CategoryBadge } from "@/components/category-badge";
+import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
+import { useLocale, useT } from "@/i18n/locale";
+import {
+  formatDate,
+  formatDateTime,
+  fromDateInput,
+  fromDatetimeLocalInput,
+  toDateInput,
+  toDatetimeLocalInput,
+} from "@/lib/dates";
+
+export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () => void }) => {
+  const t = useT();
+  const { locale } = useLocale();
+
+  const task = useQuery(taskQuery(taskId));
+  const notes = useQuery(taskNotesQuery(taskId));
+  const links = useQuery(linksQuery({ taskId }));
+  const projects = useQuery(projectsQuery());
+  const categories = useQuery(categoriesQuery);
+
+  const updateTask = useUpdateTask();
+  const deleteTask = useDeleteTask();
+  const createNote = useCreateTaskNote();
+  const createLink = useCreateLink();
+  const deleteLink = useDeleteLink();
+
+  const [title, setTitle] = useState("");
+  const [description, setDescription] = useState("");
+  const [instructions, setInstructions] = useState("");
+  const [status, setStatus] = useState<TaskStatus>("backlog");
+  const [priority, setPriority] = useState<TaskPriority>("none");
+  const [projectId, setProjectId] = useState("");
+  const [categoryId, setCategoryId] = useState("");
+  const [dueDate, setDueDate] = useState("");
+  const [scheduledAt, setScheduledAt] = useState("");
+  const [noteBody, setNoteBody] = useState("");
+  const [linkUrl, setLinkUrl] = useState("");
+  const [linkTitle, setLinkTitle] = useState("");
+  const [error, setError] = useState<string | null>(null);
+
+  // Load the task into the form once it arrives.
+  useEffect(() => {
+    const data = task.data;
+    if (data === undefined) {
+      return;
+    }
+    setTitle(data.title);
+    setDescription(data.description ?? "");
+    setInstructions(data.instructions ?? "");
+    setStatus(data.status);
+    setPriority(data.priority);
+    setProjectId(data.project_id ?? "");
+    setCategoryId(data.category_id ?? "");
+    setDueDate(toDateInput(data.due_date));
+    setScheduledAt(toDatetimeLocalInput(data.scheduled_at));
+  }, [task.data]);
+
+  if (task.isPending) {
+    return (
+      <Modal title={t("common.loading")} onClose={onClose}>
+        <p className="text-sm text-gray-500">{t("common.loading")}</p>
+      </Modal>
+    );
+  }
+
+  if (task.isError || task.data === undefined) {
+    return (
+      <Modal title={t("errors.notFound")} onClose={onClose}>
+        <ErrorNote message={t("errors.loadFailed")} onRetry={() => void task.refetch()} />
+      </Modal>
+    );
+  }
+
+  const data = task.data;
+  const category = categories.data?.find((c) => c.id === data.category_id);
+
+  const save = async () => {
+    setError(null);
+    try {
+      await updateTask.mutateAsync({
+        id: taskId,
+        body: {
+          title,
+          description: description === "" ? null : description,
+          instructions: instructions === "" ? null : instructions,
+          status,
+          priority,
+          project_id: projectId === "" ? null : projectId,
+          category_id: categoryId === "" ? null : categoryId,
+          due_date: fromDateInput(dueDate),
+          scheduled_at: fromDatetimeLocalInput(scheduledAt),
+        },
+      });
+      onClose();
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+
+  const remove = async () => {
+    if (!window.confirm(`${t("common.confirmDelete")} ${t("tasks.deleteHint")}`)) {
+      return;
+    }
+    await deleteTask.mutateAsync(taskId);
+    onClose();
+  };
+
+  const addNote = async () => {
+    if (noteBody.trim() === "") {
+      return;
+    }
+    await createNote.mutateAsync({ taskId, body: noteBody.trim() });
+    setNoteBody("");
+  };
+
+  const addLink = async () => {
+    if (linkUrl.trim() === "") {
+      return;
+    }
+    await createLink.mutateAsync({
+      url: linkUrl.trim(),
+      title: linkTitle.trim() === "" ? null : linkTitle.trim(),
+      task_id: taskId,
+    });
+    setLinkUrl("");
+    setLinkTitle("");
+  };
+
+  return (
+    <Modal title={title === "" ? t("tasks.title") : title} onClose={onClose} wide>
+      <div className="flex flex-col gap-4">
+        {error !== null && <ErrorNote message={error} />}
+
+        <Field label={t("tasks.taskTitle")}>
+          <input className={inputClass} value={title} onChange={(e) => setTitle(e.target.value)} />
+        </Field>
+
+        <div className="grid grid-cols-2 gap-4 sm:grid-cols-3">
+          <Field label={t("tasks.status")}>
+            <select className={inputClass} value={status} onChange={(e) => setStatus(e.target.value as TaskStatus)}>
+              {taskStatuses.map((s) => (
+                <option key={s} value={s}>
+                  {t(`taskStatus.${s}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("tasks.priority")}>
+            <select
+              className={inputClass}
+              value={priority}
+              onChange={(e) => setPriority(e.target.value as TaskPriority)}
+            >
+              {taskPriorities.map((p) => (
+                <option key={p} value={p}>
+                  {t(`priority.${p}`)}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("tasks.project")}>
+            <select className={inputClass} value={projectId} onChange={(e) => setProjectId(e.target.value)}>
+              <option value="">{t("tasks.noProject")}</option>
+              {projects.data?.map((p) => (
+                <option key={p.id} value={p.id}>
+                  {p.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("projects.category")}>
+            <select className={inputClass} value={categoryId} onChange={(e) => setCategoryId(e.target.value)}>
+              <option value="">{t("projects.noCategory")}</option>
+              {categories.data?.map((c) => (
+                <option key={c.id} value={c.id}>
+                  {c.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("tasks.dueDate")}>
+            <input type="date" className={inputClass} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
+          </Field>
+          <Field label={t("tasks.scheduledAt")}>
+            <input
+              type="datetime-local"
+              className={inputClass}
+              value={scheduledAt}
+              onChange={(e) => setScheduledAt(e.target.value)}
+            />
+          </Field>
+        </div>
+
+        <Field label={t("tasks.description")}>
+          <textarea
+            className={inputClass}
+            rows={3}
+            value={description}
+            onChange={(e) => setDescription(e.target.value)}
+          />
+        </Field>
+
+        <Field label={`${t("tasks.instructions")} — ${t("tasks.instructionsHint")}`}>
+          <textarea
+            className={inputClass}
+            rows={4}
+            value={instructions}
+            onChange={(e) => setInstructions(e.target.value)}
+          />
+        </Field>
+
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h3>
+          <ul className="mb-2 flex flex-col gap-2">
+            {notes.data?.map((note) => (
+              <li key={note.id} className="rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-800">
+                <p className="whitespace-pre-wrap text-gray-800 dark:text-gray-200">{note.body}</p>
+                <p className="mt-1 text-xs text-gray-400">{formatDateTime(note.created_at, locale)}</p>
+              </li>
+            ))}
+            {notes.data?.length === 0 && <li className="text-sm text-gray-400">{t("tasks.noNotes")}</li>}
+          </ul>
+          <div className="flex gap-2">
+            <input
+              className={inputClass}
+              placeholder={t("tasks.notePlaceholder")}
+              value={noteBody}
+              onChange={(e) => setNoteBody(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  void addNote();
+                }
+              }}
+            />
+            <button type="button" className={secondaryButtonClass} onClick={() => void addNote()}>
+              {t("tasks.addNote")}
+            </button>
+          </div>
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.links")}</h3>
+          <ul className="mb-2 flex flex-col gap-1">
+            {links.data?.map((link) => (
+              <li key={link.id} className="flex items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800">
+                <a
+                  href={link.url}
+                  target="_blank"
+                  rel="noreferrer"
+                  className="truncate text-indigo-600 hover:underline dark:text-indigo-400"
+                >
+                  {link.title ?? link.url}
+                </a>
+                <button
+                  type="button"
+                  className="text-xs text-gray-400 hover:text-red-600"
+                  onClick={() => void deleteLink.mutateAsync(link.id)}
+                  aria-label={t("common.delete")}
+                >
+                  ✕
+                </button>
+              </li>
+            ))}
+            {links.data?.length === 0 && <li className="text-sm text-gray-400">{t("tasks.noLinks")}</li>}
+          </ul>
+          <div className="flex flex-col gap-2 sm:flex-row">
+            <input
+              className={inputClass}
+              placeholder={t("tasks.linkUrl")}
+              value={linkUrl}
+              onChange={(e) => setLinkUrl(e.target.value)}
+            />
+            <input
+              className={inputClass}
+              placeholder={`${t("tasks.linkTitle")} (${t("common.optional")})`}
+              value={linkTitle}
+              onChange={(e) => setLinkTitle(e.target.value)}
+            />
+            <button type="button" className={secondaryButtonClass} onClick={() => void addLink()}>
+              {t("tasks.addLink")}
+            </button>
+          </div>
+        </section>
+
+        <div className="flex items-center justify-between border-t border-gray-200 pt-4 dark:border-gray-700">
+          <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => void remove()}>
+            {t("common.delete")}
+          </button>
+          <div className="flex items-center gap-3">
+            {category !== undefined && <CategoryBadge category={category} />}
+            <span className="text-xs text-gray-400">
+              {data.due_date !== null && `${t("calendar.due")}: ${formatDate(data.due_date, locale)}`}
+            </span>
+            <button type="button" className={secondaryButtonClass} onClick={onClose}>
+              {t("common.cancel")}
+            </button>
+            <button type="button" className={buttonClass} disabled={updateTask.isPending} onClick={() => void save()}>
+              {t("common.save")}
+            </button>
+          </div>
+        </div>
+      </div>
+    </Modal>
+  );
+};

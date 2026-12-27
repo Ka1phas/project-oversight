@@ -1,0 +1,40 @@
+"""Tasks: the todos inside (or outside) a project.
+
+Status values are the kanban columns: ``backlog`` / ``todo`` / ``in_progress`` /
+``on_hold`` / ``done``. ``position`` orders tasks within a status column and uses
+fractional indexing, so a drag-and-drop move rewrites one row. ``project_id`` is
+nullable: standalone todos exist outside any project.
+
+Phase 2 adds ``recurrence_rule_id`` / ``recurrence_parent_id`` and phase 3 adds the
+``calendar_event_*`` sync columns, each in its own migration.
+"""
+
+import uuid
+from datetime import date, datetime
+
+from sqlalchemy import DateTime, Text
+from sqlmodel import Field, SQLModel
+
+from .users import utcnow
+
+
+class Task(SQLModel, table=True):
+    __tablename__ = "tasks"
+
+    id: uuid.UUID = Field(default_factory=uuid.uuid4, primary_key=True)
+    owner_id: uuid.UUID = Field(foreign_key="users.id", index=True)
+    project_id: uuid.UUID | None = Field(default=None, foreign_key="projects.id", index=True, ondelete="SET NULL")
+    category_id: uuid.UUID | None = Field(default=None, foreign_key="categories.id", ondelete="SET NULL")
+    title: str = Field(max_length=300)
+    # What it is; instructions (below) is how to do it.
+    description: str | None = Field(default=None, sa_type=Text)
+    instructions: str | None = Field(default=None, sa_type=Text)
+    status: str = Field(default="backlog", max_length=20, index=True)
+    priority: str = Field(default="none", max_length=10)
+    position: float = Field(default=0.0)
+    due_date: date | None = Field(default=None)
+    # The planned moment; feeds the calendar view and the phase-3 CalDAV sync.
+    scheduled_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    completed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+    updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
