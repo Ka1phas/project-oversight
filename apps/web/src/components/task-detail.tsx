@@ -24,6 +24,7 @@ import {
 import type { TaskPriority, TaskStatus } from "@/api/queries";
 import { CategoryBadge } from "@/components/category-badge";
 import { NoteList } from "@/components/note-list";
+import { RecurrenceSection } from "@/components/recurrence-section";
 import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
 import { formatDate, fromDateInput, fromDatetimeLocalInput, toDateInput, toDatetimeLocalInput } from "@/lib/dates";
@@ -232,6 +233,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
             onChange={(e) => setInstructions(e.target.value)}
           />
         </Field>
+
+        <RecurrenceSection task={data} onSeriesChanged={onClose} />
 
         <section>
           <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h3>

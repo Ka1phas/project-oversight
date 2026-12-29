@@ -55,6 +55,14 @@ export type CategoryPatch = {
 };
 
 /**
+ * CompleteOut
+ */
+export type CompleteOut = {
+    spawned: TaskOut | null;
+    task: TaskOut;
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = {
@@ -69,6 +77,54 @@ export type DependencyStatus = {
 };
 
 /**
+ * EntryCreate
+ */
+export type EntryCreate = {
+    /**
+     * Entry Date
+     */
+    entry_date: string;
+    /**
+     * Note
+     */
+    note?: string | null;
+    /**
+     * Status
+     */
+    status: 'done' | 'skipped';
+};
+
+/**
+ * EntryOut
+ */
+export type EntryOut = {
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Entry Date
+     */
+    entry_date: string;
+    /**
+     * Habit Id
+     */
+    habit_id: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Note
+     */
+    note: string | null;
+    /**
+     * Status
+     */
+    status: 'done' | 'skipped';
+};
+
+/**
  * HTTPValidationError
  */
 export type HttpValidationError = {
@@ -76,6 +132,88 @@ export type HttpValidationError = {
      * Detail
      */
     detail?: Array<ValidationError>;
+};
+
+/**
+ * HabitCreate
+ */
+export type HabitCreate = {
+    /**
+     * Color
+     */
+    color?: string;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Rrule
+     */
+    rrule: string;
+};
+
+/**
+ * HabitOut
+ */
+export type HabitOut = {
+    /**
+     * Archived At
+     */
+    archived_at: string | null;
+    /**
+     * Color
+     */
+    color: string;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * Description
+     */
+    description: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Rrule
+     */
+    rrule: string;
+};
+
+/**
+ * HabitPatch
+ */
+export type HabitPatch = {
+    /**
+     * Archived
+     */
+    archived?: boolean | null;
+    /**
+     * Color
+     */
+    color?: string | null;
+    /**
+     * Description
+     */
+    description?: string | null;
+    /**
+     * Name
+     */
+    name?: string | null;
+    /**
+     * Rrule
+     */
+    rrule?: string | null;
 };
 
 /**
@@ -337,6 +475,93 @@ export type ProjectPatch = {
 };
 
 /**
+ * RecurrenceIn
+ */
+export type RecurrenceIn = {
+    /**
+     * Count
+     */
+    count?: number | null;
+    /**
+     * End Date
+     */
+    end_date?: string | null;
+    /**
+     * Rrule
+     */
+    rrule: string;
+    /**
+     * Start Date
+     */
+    start_date: string;
+};
+
+/**
+ * RecurrenceOut
+ */
+export type RecurrenceOut = {
+    rule: RecurrenceRuleOut;
+    spawned: TaskOut | null;
+    task: TaskOut;
+};
+
+/**
+ * RecurrenceRuleOut
+ */
+export type RecurrenceRuleOut = {
+    /**
+     * Count
+     */
+    count: number | null;
+    /**
+     * Created At
+     */
+    created_at: string;
+    /**
+     * End Date
+     */
+    end_date: string | null;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Rrule
+     */
+    rrule: string;
+    /**
+     * Start Date
+     */
+    start_date: string;
+};
+
+/**
+ * StatsOut
+ */
+export type StatsOut = {
+    /**
+     * Completion Rate 30D
+     */
+    completion_rate_30d: number;
+    /**
+     * Current Streak
+     */
+    current_streak: number;
+    /**
+     * Done Last 30 Days
+     */
+    done_last_30_days: number;
+    /**
+     * Longest Streak
+     */
+    longest_streak: number;
+    /**
+     * Total Entries
+     */
+    total_entries: number;
+};
+
+/**
  * TaskCreate
  */
 export type TaskCreate = {
@@ -426,6 +651,14 @@ export type TaskOut = {
      * Project Id
      */
     project_id: string | null;
+    /**
+     * Recurrence Parent Id
+     */
+    recurrence_parent_id: string | null;
+    /**
+     * Recurrence Rule Id
+     */
+    recurrence_rule_id: string | null;
     /**
      * Scheduled At
      */
@@ -746,6 +979,284 @@ export type UpdateCategoryResponses = {
 };
 
 export type UpdateCategoryResponse = UpdateCategoryResponses[keyof UpdateCategoryResponses];
+
+export type DeleteHabitEntryData = {
+    body?: never;
+    path: {
+        /**
+         * Entry Id
+         */
+        entry_id: string;
+    };
+    query?: never;
+    url: '/api/habit-entries/{entry_id}';
+};
+
+export type DeleteHabitEntryErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteHabitEntryError = DeleteHabitEntryErrors[keyof DeleteHabitEntryErrors];
+
+export type DeleteHabitEntryResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteHabitEntryResponse = DeleteHabitEntryResponses[keyof DeleteHabitEntryResponses];
+
+export type ListHabitsData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Include Archived
+         */
+        include_archived?: boolean;
+    };
+    url: '/api/habits';
+};
+
+export type ListHabitsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListHabitsError = ListHabitsErrors[keyof ListHabitsErrors];
+
+export type ListHabitsResponses = {
+    /**
+     * Response List Habits
+     *
+     * Successful Response
+     */
+    200: Array<HabitOut>;
+};
+
+export type ListHabitsResponse = ListHabitsResponses[keyof ListHabitsResponses];
+
+export type CreateHabitData = {
+    body: HabitCreate;
+    path?: never;
+    query?: never;
+    url: '/api/habits';
+};
+
+export type CreateHabitErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateHabitError = CreateHabitErrors[keyof CreateHabitErrors];
+
+export type CreateHabitResponses = {
+    /**
+     * Successful Response
+     */
+    201: HabitOut;
+};
+
+export type CreateHabitResponse = CreateHabitResponses[keyof CreateHabitResponses];
+
+export type DeleteHabitData = {
+    body?: never;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: never;
+    url: '/api/habits/{habit_id}';
+};
+
+export type DeleteHabitErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteHabitError = DeleteHabitErrors[keyof DeleteHabitErrors];
+
+export type DeleteHabitResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteHabitResponse = DeleteHabitResponses[keyof DeleteHabitResponses];
+
+export type GetHabitData = {
+    body?: never;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: never;
+    url: '/api/habits/{habit_id}';
+};
+
+export type GetHabitErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHabitError = GetHabitErrors[keyof GetHabitErrors];
+
+export type GetHabitResponses = {
+    /**
+     * Successful Response
+     */
+    200: HabitOut;
+};
+
+export type GetHabitResponse = GetHabitResponses[keyof GetHabitResponses];
+
+export type UpdateHabitData = {
+    body: HabitPatch;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: never;
+    url: '/api/habits/{habit_id}';
+};
+
+export type UpdateHabitErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UpdateHabitError = UpdateHabitErrors[keyof UpdateHabitErrors];
+
+export type UpdateHabitResponses = {
+    /**
+     * Successful Response
+     */
+    200: HabitOut;
+};
+
+export type UpdateHabitResponse = UpdateHabitResponses[keyof UpdateHabitResponses];
+
+export type ListHabitEntriesData = {
+    body?: never;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: {
+        /**
+         * From
+         */
+        from?: string | null;
+        /**
+         * To
+         */
+        to?: string | null;
+    };
+    url: '/api/habits/{habit_id}/entries';
+};
+
+export type ListHabitEntriesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListHabitEntriesError = ListHabitEntriesErrors[keyof ListHabitEntriesErrors];
+
+export type ListHabitEntriesResponses = {
+    /**
+     * Response List Habit Entries
+     *
+     * Successful Response
+     */
+    200: Array<EntryOut>;
+};
+
+export type ListHabitEntriesResponse = ListHabitEntriesResponses[keyof ListHabitEntriesResponses];
+
+export type CheckInHabitData = {
+    body: EntryCreate;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: never;
+    url: '/api/habits/{habit_id}/entries';
+};
+
+export type CheckInHabitErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CheckInHabitError = CheckInHabitErrors[keyof CheckInHabitErrors];
+
+export type CheckInHabitResponses = {
+    /**
+     * Successful Response
+     */
+    201: EntryOut;
+};
+
+export type CheckInHabitResponse = CheckInHabitResponses[keyof CheckInHabitResponses];
+
+export type GetHabitStatsData = {
+    body?: never;
+    path: {
+        /**
+         * Habit Id
+         */
+        habit_id: string;
+    };
+    query?: never;
+    url: '/api/habits/{habit_id}/stats';
+};
+
+export type GetHabitStatsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetHabitStatsError = GetHabitStatsErrors[keyof GetHabitStatsErrors];
+
+export type GetHabitStatsResponses = {
+    /**
+     * Successful Response
+     */
+    200: StatsOut;
+};
+
+export type GetHabitStatsResponse = GetHabitStatsResponses[keyof GetHabitStatsResponses];
 
 export type HealthData = {
     body?: never;
@@ -1233,6 +1744,36 @@ export type CreateProjectNoteResponses = {
 
 export type CreateProjectNoteResponse = CreateProjectNoteResponses[keyof CreateProjectNoteResponses];
 
+export type GetRecurrenceRuleData = {
+    body?: never;
+    path: {
+        /**
+         * Rule Id
+         */
+        rule_id: string;
+    };
+    query?: never;
+    url: '/api/recurrence-rules/{rule_id}';
+};
+
+export type GetRecurrenceRuleErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetRecurrenceRuleError = GetRecurrenceRuleErrors[keyof GetRecurrenceRuleErrors];
+
+export type GetRecurrenceRuleResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecurrenceRuleOut;
+};
+
+export type GetRecurrenceRuleResponse = GetRecurrenceRuleResponses[keyof GetRecurrenceRuleResponses];
+
 export type ListTasksData = {
     body?: never;
     path?: never;
@@ -1261,6 +1802,10 @@ export type ListTasksData = {
          * Due After
          */
         due_after?: string | null;
+        /**
+         * Include Templates
+         */
+        include_templates?: boolean;
         /**
          * Limit
          */
@@ -1408,6 +1953,36 @@ export type UpdateTaskResponses = {
 
 export type UpdateTaskResponse = UpdateTaskResponses[keyof UpdateTaskResponses];
 
+export type CompleteTaskData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/complete';
+};
+
+export type CompleteTaskErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CompleteTaskError = CompleteTaskErrors[keyof CompleteTaskErrors];
+
+export type CompleteTaskResponses = {
+    /**
+     * Successful Response
+     */
+    200: CompleteOut;
+};
+
+export type CompleteTaskResponse = CompleteTaskResponses[keyof CompleteTaskResponses];
+
 export type ListTaskNotesData = {
     body?: never;
     path: {
@@ -1499,3 +2074,63 @@ export type MoveTaskResponses = {
 };
 
 export type MoveTaskResponse = MoveTaskResponses[keyof MoveTaskResponses];
+
+export type ClearTaskRecurrenceData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/recurrence';
+};
+
+export type ClearTaskRecurrenceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ClearTaskRecurrenceError = ClearTaskRecurrenceErrors[keyof ClearTaskRecurrenceErrors];
+
+export type ClearTaskRecurrenceResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type ClearTaskRecurrenceResponse = ClearTaskRecurrenceResponses[keyof ClearTaskRecurrenceResponses];
+
+export type SetTaskRecurrenceData = {
+    body: RecurrenceIn;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/recurrence';
+};
+
+export type SetTaskRecurrenceErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SetTaskRecurrenceError = SetTaskRecurrenceErrors[keyof SetTaskRecurrenceErrors];
+
+export type SetTaskRecurrenceResponses = {
+    /**
+     * Successful Response
+     */
+    200: RecurrenceOut;
+};
+
+export type SetTaskRecurrenceResponse = SetTaskRecurrenceResponses[keyof SetTaskRecurrenceResponses];

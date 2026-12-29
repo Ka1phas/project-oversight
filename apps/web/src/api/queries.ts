@@ -9,29 +9,41 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
+  checkInHabit,
+  clearTaskRecurrence,
+  completeTask,
   createCategory,
+  createHabit,
   createLink,
   createProject,
   createProjectNote,
   createTask,
   createTaskNote,
   deleteCategory,
+  deleteHabit,
+  deleteHabitEntry,
   deleteLink,
   deleteNote,
   deleteProject,
   deleteTask,
   getCalendar,
+  getHabitStats,
   getMe,
   getProject,
+  getRecurrenceRule,
   getTask,
   listCategories,
+  listHabitEntries,
+  listHabits,
   listLinks,
   listProjects,
   listProjectNotes,
   listTasks,
   listTaskNotes,
   moveTask,
+  setTaskRecurrence,
   updateCategory,
+  updateHabit,
   updateLink,
   updateNote,
   updateProject,
@@ -40,17 +52,32 @@ import {
 import type {
   CategoryCreate,
   CategoryPatch,
+  EntryCreate,
+  HabitCreate,
+  HabitPatch,
   LinkCreate,
   LinkPatch,
   NotePatch,
   ProjectCreate,
   ProjectPatch,
+  RecurrenceIn,
   TaskCreate,
   TaskPatch,
 } from "./generated/types.gen";
 import { unwrap } from "./unwrap";
 
-export type { CategoryOut, LinkOut, NoteOut, ProjectOut, TaskOut, UserOut } from "./generated/types.gen";
+export type {
+  CategoryOut,
+  EntryOut as HabitEntryOut,
+  HabitOut,
+  LinkOut,
+  NoteOut,
+  ProjectOut,
+  RecurrenceRuleOut,
+  StatsOut as HabitStats,
+  TaskOut,
+  UserOut,
+} from "./generated/types.gen";
 
 /** Status and priority unions, mirrored from the API's Literal types. */
 export type ProjectStatus = "active" | "on_hold" | "completed" | "archived";
@@ -66,6 +93,7 @@ export interface TaskFilters {
   status?: TaskStatus;
   categoryId?: string;
   priority?: TaskPriority;
+  includeTemplates?: boolean;
 }
 
 export const keys = {
@@ -79,6 +107,7 @@ export const keys = {
   taskNotes: (taskId: string) => ["tasks", taskId, "notes"] as const,
   links: ["links"] as const,
   calendar: ["calendar"] as const,
+  habits: ["habits"] as const,
 };
 
 export const meQuery = queryOptions({
@@ -120,6 +149,7 @@ export const tasksQuery = (filters?: TaskFilters) =>
             status: filters?.status,
             category_id: filters?.categoryId,
             priority: filters?.priority,
+            include_templates: filters?.includeTemplates,
           },
           throwOnError: true,
         }),
@@ -314,5 +344,102 @@ export const useDeleteLink = () => {
   return useMutation({
     mutationFn: (id: string) => unwrap(deleteLink({ path: { link_id: id }, throwOnError: true })),
     onSuccess: () => invalidate(keys.links),
+  });
+};
+
+/* Phase 2: habits and recurrence */
+
+export const habitsQuery = (includeArchived = false) =>
+  queryOptions({
+    queryKey: [...keys.habits, { includeArchived }],
+    queryFn: () =>
+      unwrap(listHabits({ query: { include_archived: includeArchived }, throwOnError: true })),
+  });
+
+export const habitEntriesQuery = (habitId: string) =>
+  queryOptions({
+    queryKey: [...keys.habits, habitId, "entries"],
+    queryFn: () => unwrap(listHabitEntries({ path: { habit_id: habitId }, throwOnError: true })),
+  });
+
+export const habitStatsQuery = (habitId: string) =>
+  queryOptions({
+    queryKey: [...keys.habits, habitId, "stats"],
+    queryFn: () => unwrap(getHabitStats({ path: { habit_id: habitId }, throwOnError: true })),
+  });
+
+export const recurrenceRuleQuery = (ruleId: string) =>
+  queryOptions({
+    queryKey: ["recurrence-rules", ruleId],
+    queryFn: () => unwrap(getRecurrenceRule({ path: { rule_id: ruleId }, throwOnError: true })),
+  });
+
+export const useCreateHabit = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: HabitCreate) => unwrap(createHabit({ body, throwOnError: true })),
+    onSuccess: () => invalidate(keys.habits),
+  });
+};
+
+export const useUpdateHabit = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ id, body }: { id: string; body: HabitPatch }) =>
+      unwrap(updateHabit({ path: { habit_id: id }, body, throwOnError: true })),
+    onSuccess: () => invalidate(keys.habits),
+  });
+};
+
+export const useDeleteHabit = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (id: string) => unwrap(deleteHabit({ path: { habit_id: id }, throwOnError: true })),
+    onSuccess: () => invalidate(keys.habits),
+  });
+};
+
+export const useCheckInHabit = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ habitId, body }: { habitId: string; body: EntryCreate }) =>
+      unwrap(checkInHabit({ path: { habit_id: habitId }, body, throwOnError: true })),
+    onSuccess: () => invalidate(keys.habits),
+  });
+};
+
+export const useDeleteHabitEntry = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (entryId: string) =>
+      unwrap(deleteHabitEntry({ path: { entry_id: entryId }, throwOnError: true })),
+    onSuccess: () => invalidate(keys.habits),
+  });
+};
+
+export const useSetRecurrence = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ taskId, body }: { taskId: string; body: RecurrenceIn }) =>
+      unwrap(setTaskRecurrence({ path: { task_id: taskId }, body, throwOnError: true })),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+  });
+};
+
+export const useClearRecurrence = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (taskId: string) =>
+      unwrap(clearTaskRecurrence({ path: { task_id: taskId }, throwOnError: true })),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+  });
+};
+
+export const useCompleteTask = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (taskId: string) =>
+      unwrap(completeTask({ path: { task_id: taskId }, throwOnError: true })),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar),
   });
 };

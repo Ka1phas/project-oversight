@@ -1,4 +1,4 @@
-"""``/api/tasks``: task CRUD, kanban moves, and a task's notes."""
+"""``/api/tasks``: task CRUD, kanban moves, recurrence, and a task's notes."""
 
 from datetime import date, datetime
 from typing import Annotated, Literal
@@ -15,6 +15,7 @@ from db.models.notes import Note
 from db.models.tasks import Task
 
 from ._deps import CurrentUserDep, SessionDep
+from ._rrule import valid_rrule
 
 router = APIRouter(tags=["tasks"])
 
@@ -71,8 +72,39 @@ class TaskOut(BaseModel):
     due_date: date | None
     scheduled_at: datetime | None
     completed_at: datetime | None
+    recurrence_rule_id: UUID | None
+    recurrence_parent_id: UUID | None
     created_at: datetime
     updated_at: datetime
+
+
+class RecurrenceIn(BaseModel):
+    rrule: str = Field(min_length=1, max_length=200)
+    start_date: date
+    end_date: date | None = None
+    count: int | None = Field(default=None, ge=1)
+
+
+class RecurrenceRuleOut(BaseModel):
+    model_config = ConfigDict(from_attributes=True)
+
+    id: UUID
+    rrule: str
+    start_date: date
+    end_date: date | None
+    count: int | None
+    created_at: datetime
+
+
+class RecurrenceOut(BaseModel):
+    task: TaskOut
+    rule: RecurrenceRuleOut
+    spawned: TaskOut | None
+
+
+class CompleteOut(BaseModel):
+    task: TaskOut
+    spawned: TaskOut | None
 
 
 class NoteCreate(BaseModel):
@@ -116,6 +148,7 @@ async def list_tasks(
     priority: TaskPriority | None = None,
     due_before: date | None = None,
     due_after: date | None = None,
+    include_templates: bool = False,
     limit: Annotated[int, Query(ge=1, le=200)] = 50,
     offset: Annotated[int, Query(ge=0)] = 0,
 ) -> list[TaskOut]:
@@ -128,6 +161,7 @@ async def list_tasks(
         priority=priority,
         due_before=due_before,
         due_after=due_after,
+        include_templates=include_templates,
         limit=limit,
         offset=offset,
     )
@@ -153,14 +187,27 @@ async def get_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> 
 async def update_task(task_id: UUID, payload: TaskPatch, session: SessionDep, user: CurrentUserDep) -> TaskOut:
     task = await _owned_task(session, user, task_id)
     await _check_references(session, user, payload.project_id, payload.category_id)
-    for key, value in payload.model_dump(exclude_unset=True).items():
+    changes = payload.model_dump(exclude_unset=True)
+    new_status = changes.pop("status", None)
+    for key, value in changes.items():
         setattr(task, key, value)
+    if new_status == "done" and task.status != "done":
+        # Any path that marks a task done spawns the next series instance.
+        task, _spawned = await task_accessors.complete_task(session, user.id, task)
+        return TaskOut.model_validate(task)
+    if new_status is not None:
+        task.status = new_status
     return TaskOut.model_validate(await task_accessors.save(session, task))
 
 
 @router.patch("/{task_id}/position", operation_id="move_task", summary="Move a task on the kanban board")
 async def move_task(task_id: UUID, payload: TaskPosition, session: SessionDep, user: CurrentUserDep) -> TaskOut:
     task = await _owned_task(session, user, task_id)
+    if payload.status == "done" and task.status != "done":
+        # Dropping into the done column completes the task and spawns the next instance.
+        task, _spawned = await task_accessors.complete_task(session, user.id, task)
+        task.position = payload.position
+        return TaskOut.model_validate(await task_accessors.save(session, task))
     task.status = payload.status
     task.position = payload.position
     return TaskOut.model_validate(await task_accessors.save(session, task))
@@ -188,3 +235,45 @@ async def create_task_note(
     await _owned_task(session, user, task_id)
     note = Note(owner_id=user.id, task_id=task_id, body=payload.body)
     return NoteOut.model_validate(await note_accessors.insert(session, note))
+
+
+@router.post("/{task_id}/complete", operation_id="complete_task", summary="Complete a task; spawns the next series instance")
+async def complete_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> CompleteOut:
+    task = await _owned_task(session, user, task_id)
+    completed, spawned = await task_accessors.complete_task(session, user.id, task)
+    return CompleteOut(
+        task=TaskOut.model_validate(completed),
+        spawned=TaskOut.model_validate(spawned) if spawned is not None else None,
+    )
+
+
+@router.put("/{task_id}/recurrence", operation_id="set_task_recurrence", summary="Make a task a repeating series")
+async def set_task_recurrence(
+    task_id: UUID, payload: RecurrenceIn, session: SessionDep, user: CurrentUserDep
+) -> RecurrenceOut:
+    if not valid_rrule(payload.rrule):
+        raise HTTPException(status_code=400, detail="invalid_rrule")
+    task = await _owned_task(session, user, task_id)
+    template, rule, spawned = await task_accessors.set_recurrence(
+        session,
+        user.id,
+        task,
+        rrule=payload.rrule,
+        start_date=payload.start_date,
+        end_date=payload.end_date,
+        count=payload.count,
+    )
+    return RecurrenceOut(
+        task=TaskOut.model_validate(template),
+        rule=RecurrenceRuleOut.model_validate(rule),
+        spawned=TaskOut.model_validate(spawned) if spawned is not None else None,
+    )
+
+
+@router.delete("/{task_id}/recurrence", operation_id="clear_task_recurrence", status_code=204, summary="Stop a series; instances become one-off tasks")
+async def clear_task_recurrence(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
+    task = await _owned_task(session, user, task_id)
+    if task.recurrence_rule_id is None:
+        raise HTTPException(status_code=400, detail="no_recurrence")
+    await task_accessors.clear_recurrence(session, user.id, task)
+    return Response(status_code=204)

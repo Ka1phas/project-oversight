@@ -1,13 +1,22 @@
-"""Task table access: the only place tasks are read or written."""
+"""Task table access: the only place tasks are read or written.
+
+Phase 2 recurrence: a task with ``recurrence_rule_id`` is a series template
+(hidden from lists unless ``include_templates``); instances carry
+``recurrence_parent_id``. Completing an instance spawns the next occurrence
+computed from the template's RFC 5545 rule via python-dateutil.
+"""
 
 from collections.abc import Sequence
-from datetime import date, datetime, time, timedelta
+from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
-from sqlalchemy import func
+from dateutil.rrule import rrulestr
+from sqlalchemy import func, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from db.accessors import recurrence_rules as rule_accessors
+from db.models.recurrence_rules import RecurrenceRule
 from db.models.tasks import Task
 from db.models.users import utcnow
 
@@ -22,10 +31,14 @@ async def list_tasks(
     priority: str | None = None,
     due_before: date | None = None,
     due_after: date | None = None,
+    include_templates: bool = False,
     limit: int = 50,
     offset: int = 0,
 ) -> Sequence[Task]:
     stmt = select(Task).where(Task.owner_id == owner_id)
+    if not include_templates:
+        # Series templates stay out of boards and lists; instances are ordinary tasks.
+        stmt = stmt.where(Task.recurrence_rule_id.is_(None))
     if project_id is not None:
         stmt = stmt.where(Task.project_id == project_id)
     if status is not None:
@@ -106,3 +119,149 @@ async def save(session: AsyncSession, task: Task) -> Task:
 async def delete(session: AsyncSession, task: Task) -> None:
     await session.delete(task)
     await session.commit()
+
+
+def next_occurrence(rule: RecurrenceRule, after: datetime) -> datetime | None:
+    """The first occurrence strictly after ``after``, honoring end_date and count.
+
+    Returns None when the series is exhausted or the rule does not parse.
+    """
+    start = datetime.combine(rule.start_date, time.min, tzinfo=timezone.utc)
+    try:
+        occurrences = rrulestr(rule.rrule, dtstart=start)
+    except ValueError:
+        return None
+    seen = 0
+    for occurrence in occurrences:
+        if rule.end_date is not None and occurrence.date() > rule.end_date:
+            return None
+        if occurrence <= after:
+            seen += 1
+            if rule.count is not None and seen >= rule.count:
+                return None
+            continue
+        if rule.count is not None and seen + 1 > rule.count:
+            return None
+        return occurrence
+    return None
+
+
+async def _spawn_instance(
+    session: AsyncSession,
+    owner_id: UUID,
+    template: Task,
+    rule: RecurrenceRule,
+    after: datetime,
+) -> Task | None:
+    """Create the next visible instance of a series; None when the series is over."""
+    occurrence = next_occurrence(rule, after)
+    if occurrence is None:
+        return None
+    instance = Task(
+        owner_id=owner_id,
+        project_id=template.project_id,
+        category_id=template.category_id,
+        title=template.title,
+        description=template.description,
+        instructions=template.instructions,
+        status="todo",
+        priority=template.priority,
+        position=await next_position(session, owner_id, "todo"),
+        scheduled_at=occurrence,
+        recurrence_parent_id=template.id,
+    )
+    return await insert(session, instance)
+
+
+async def _instance_count(session: AsyncSession, template_id: UUID) -> int:
+    result = await session.execute(
+        select(func.count()).select_from(Task).where(Task.recurrence_parent_id == template_id)
+    )
+    return int(result.one()[0])
+
+
+async def set_recurrence(
+    session: AsyncSession,
+    owner_id: UUID,
+    task: Task,
+    *,
+    rrule: str,
+    start_date: date,
+    end_date: date | None,
+    count: int | None,
+) -> tuple[Task, RecurrenceRule, Task | None]:
+    """Attach a rule to a task (making it a series template) and spawn the first instance.
+
+    Re-setting recurrence on an existing template updates the rule in place; the
+    first instance is only spawned when the series has none yet.
+    """
+    if task.recurrence_rule_id is not None:
+        rule = await rule_accessors.get_rule(session, owner_id, task.recurrence_rule_id)
+        if rule is None:
+            rule = RecurrenceRule(owner_id=owner_id, rrule=rrule, start_date=start_date)
+            rule = await rule_accessors.insert(session, rule)
+        else:
+            rule.rrule = rrule
+            rule.start_date = start_date
+            rule.end_date = end_date
+            rule.count = count
+            rule = await rule_accessors.save(session, rule)
+    else:
+        rule = RecurrenceRule(
+            owner_id=owner_id, rrule=rrule, start_date=start_date, end_date=end_date, count=count
+        )
+        rule = await rule_accessors.insert(session, rule)
+
+    task.recurrence_rule_id = rule.id
+    task.status = "backlog"  # the template's parking column per the design
+    task = await save(session, task)
+
+    spawned = None
+    if await _instance_count(session, task.id) == 0:
+        first_after = datetime.combine(start_date, time.min, tzinfo=timezone.utc) - timedelta(seconds=1)
+        spawned = await _spawn_instance(session, owner_id, task, rule, first_after)
+    return task, rule, spawned
+
+
+async def clear_recurrence(session: AsyncSession, owner_id: UUID, task: Task) -> Task:
+    """Detach the rule; existing instances become one-off tasks."""
+    rule_id = task.recurrence_rule_id
+    task.recurrence_rule_id = None
+    task = await save(session, task)
+    if rule_id is not None:
+        rule = await rule_accessors.get_rule(session, owner_id, rule_id)
+        if rule is not None:
+            await rule_accessors.delete(session, rule)
+    await session.execute(
+        update(Task).where(Task.recurrence_parent_id == task.id).values(recurrence_parent_id=None)
+    )
+    await session.commit()
+    return task
+
+
+async def complete_task(
+    session: AsyncSession, owner_id: UUID, task: Task
+) -> tuple[Task, Task | None]:
+    """Mark a task done; for a series instance, spawn the next occurrence.
+
+    Returns the completed task and the spawned instance (None for one-off tasks
+    or when the series is exhausted).
+    """
+    task.status = "done"
+    task.completed_at = utcnow()
+    task = await save(session, task)
+
+    spawned = None
+    if task.recurrence_parent_id is not None:
+        template = await get_task(session, owner_id, task.recurrence_parent_id)
+        if template is not None and template.recurrence_rule_id is not None:
+            rule = await rule_accessors.get_rule(session, owner_id, template.recurrence_rule_id)
+            if rule is not None:
+                if task.scheduled_at is not None:
+                    after = task.scheduled_at
+                elif task.due_date is not None:
+                    after = datetime.combine(task.due_date, time.min, tzinfo=timezone.utc)
+                else:
+                    after = utcnow()
+                spawned = await _spawn_instance(session, owner_id, template, rule, after)
+    return task, spawned

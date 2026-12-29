@@ -5,8 +5,10 @@ Status values are the kanban columns: ``backlog`` / ``todo`` / ``in_progress`` /
 fractional indexing, so a drag-and-drop move rewrites one row. ``project_id`` is
 nullable: standalone todos exist outside any project.
 
-Phase 2 adds ``recurrence_rule_id`` / ``recurrence_parent_id`` and phase 3 adds the
-``calendar_event_*`` sync columns, each in its own migration.
+Phase 2 added the recurrence columns: a task with ``recurrence_rule_id`` is the
+template of a repeating series (hidden from boards by default); generated
+instances carry ``recurrence_parent_id`` pointing at the template. Phase 3 will
+add the ``calendar_event_*`` sync columns in its own migration.
 """
 
 import uuid
@@ -36,5 +38,8 @@ class Task(SQLModel, table=True):
     # The planned moment; feeds the calendar view and the phase-3 CalDAV sync.
     scheduled_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     completed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    # Phase 2: recurrence. Template tasks carry a rule; instances point at their template.
+    recurrence_rule_id: uuid.UUID | None = Field(default=None, foreign_key="recurrence_rules.id", ondelete="SET NULL")
+    recurrence_parent_id: uuid.UUID | None = Field(default=None, foreign_key="tasks.id", ondelete="SET NULL")
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

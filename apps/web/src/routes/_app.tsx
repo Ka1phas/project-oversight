@@ -12,6 +12,7 @@ const navItems = [
   { to: "/projects", key: "nav.projects" },
   { to: "/tasks", key: "nav.tasks" },
   { to: "/calendar", key: "nav.calendar" },
+  { to: "/habits", key: "nav.habits" },
   { to: "/settings", key: "nav.settings" },
 ] as const;
 
