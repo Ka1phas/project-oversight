@@ -49,6 +49,7 @@ import {
   saveCalendarConnection,
   search,
   setTaskRecurrence,
+  syncCalendar,
   updateCategory,
   updateHabit,
   updateLink,
@@ -92,6 +93,7 @@ export type {
   RecurrenceRuleOut,
   SearchOut,
   StatsOut as HabitStats,
+  SyncReportOut,
   TaskOut,
   TodayOut,
   UserOut,
@@ -302,6 +304,13 @@ export const useDeleteCalendarConnection = () => {
     onSuccess: () => invalidate(keys.calendarConnection),
   });
 };
+
+/** Phase 3b: push scheduled tasks to the connected calendar; returns the report. */
+export const useSyncCalendar = () =>
+  useMutation({
+    mutationFn: (utcOffset: number) =>
+      unwrap(syncCalendar({ query: { utc_offset: utcOffset }, throwOnError: true })),
+  });
 
 export const useCreateCategory = () => {
   const invalidate = useInvalidate();

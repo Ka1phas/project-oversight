@@ -206,6 +206,14 @@ export const en = {
   "calendar.connectedAs": "Connected as",
   "calendar.noCalendars": "No calendars found on this account.",
   "calendar.discoverFirst": "Find your calendars first, then choose one.",
+  "calendar.syncNow": "Sync now",
+  "calendar.syncRunning": "Syncing…",
+  "calendar.syncResult": "Sync complete",
+  "calendar.syncCreated": "new",
+  "calendar.syncUpdated": "updated",
+  "calendar.syncUnchanged": "unchanged",
+  "calendar.syncDeleted": "deleted",
+  "calendar.syncFailed": "failed",
 
   "errors.loadFailed": "Could not load. Is the API running?",
   "errors.saveFailed": "Could not save.",
@@ -216,6 +224,7 @@ export const en = {
   "errors.discoveryFailed": "Could not read the account's calendars.",
   "errors.noCalendars": "This account has no calendars.",
   "errors.credentialKeyMissing": "The server has no credential key configured (CALDAV_CREDENTIAL_KEY).",
+  "errors.noConnection": "No calendar connection configured.",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -421,6 +430,14 @@ export const de: Record<MessageKey, string> = {
   "calendar.connectedAs": "Verbunden als",
   "calendar.noCalendars": "Keine Kalender in diesem Account gefunden.",
   "calendar.discoverFirst": "Suche zuerst deine Kalender und wähle dann einen aus.",
+  "calendar.syncNow": "Jetzt synchronisieren",
+  "calendar.syncRunning": "Synchronisiere…",
+  "calendar.syncResult": "Sync abgeschlossen",
+  "calendar.syncCreated": "neu",
+  "calendar.syncUpdated": "aktualisiert",
+  "calendar.syncUnchanged": "unverändert",
+  "calendar.syncDeleted": "gelöscht",
+  "calendar.syncFailed": "fehlgeschlagen",
 
   "errors.loadFailed": "Laden fehlgeschlagen. Läuft die API?",
   "errors.saveFailed": "Speichern fehlgeschlagen.",
@@ -431,6 +448,7 @@ export const de: Record<MessageKey, string> = {
   "errors.discoveryFailed": "Die Kalender des Accounts konnten nicht gelesen werden.",
   "errors.noCalendars": "Dieser Account hat keine Kalender.",
   "errors.credentialKeyMissing": "Dem Server fehlt der Credential-Schlüssel (CALDAV_CREDENTIAL_KEY).",
+  "errors.noConnection": "Keine Kalender-Verbindung konfiguriert.",
 };
 
 export const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, de };

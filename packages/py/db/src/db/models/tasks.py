@@ -7,8 +7,10 @@ nullable: standalone todos exist outside any project.
 
 Phase 2 added the recurrence columns: a task with ``recurrence_rule_id`` is the
 template of a repeating series (hidden from boards by default); generated
-instances carry ``recurrence_parent_id`` pointing at the template. Phase 3 will
-add the ``calendar_event_*`` sync columns in its own migration.
+instances carry ``recurrence_parent_id`` pointing at the template. Phase 3 added
+the ``calendar_event_*`` sync columns: the CalDAV event identity (``uid``/``etag``)
+and ``calendar_synced_at``, the ``updated_at`` value at the last successful push
+— sync skips tasks whose ``updated_at`` has not moved past it.
 """
 
 import uuid
@@ -44,5 +46,12 @@ class Task(SQLModel, table=True):
     # Phase 2: recurrence. Template tasks carry a rule; instances point at their template.
     recurrence_rule_id: uuid.UUID | None = Field(default=None, foreign_key="recurrence_rules.id", ondelete="SET NULL")
     recurrence_parent_id: uuid.UUID | None = Field(default=None, foreign_key="tasks.id", ondelete="SET NULL")
+    # Phase 3b: CalDAV sync identity. Never set for series (templates/instances
+    # are excluded from sync in v1). calendar_synced_at holds the updated_at
+    # value at the last successful push — NOT a sync timestamp — so editing the
+    # task (which bumps updated_at) marks it dirty for the next sync.
+    calendar_event_uid: str | None = Field(default=None, max_length=100)
+    calendar_etag: str | None = Field(default=None, max_length=200)
+    calendar_synced_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

@@ -45,7 +45,7 @@ A single place to:
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
 | **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | ✅ implemented (batches A, B, C) |
-| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | in progress — 3a connection built, 3b sync + 3c UI next |
+| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | in progress — 3a connection + 3b sync built; periodic sync later |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -108,7 +108,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | scheduled_at | timestamptz, nullable | planned moment — feeds the calendar view and phase-3 sync |
 | recurrence_rule_id | UUID FK recurrence_rules, nullable | phase 2 |
 | recurrence_parent_id | UUID FK tasks, nullable | phase 2: instance generated from a recurring task |
-| calendar_event_uid / calendar_etag | str, nullable | phase 3: CalDAV sync identity |
+| calendar_event_uid / calendar_etag / calendar_synced_at | str / str / timestamptz, nullable | phase 3b: CalDAV sync identity; `calendar_synced_at` holds the task's `updated_at` at the last successful push (change detection — sync skips tasks whose `updated_at` has not moved past it, after verifying the event still exists unmodified via GET) |
 | created_at / updated_at / completed_at | timestamptz | |
 
 ### 4.5 `notes` — progress comments and standalone notes
@@ -292,7 +292,7 @@ Batch C implementation notes:
 |---|---|
 | `GET/POST/DELETE /api/calendar/connection` | connection status / save (verifies credentials against the chosen calendar, stores the password AES-GCM-encrypted) / remove; status never returns the password |
 | `POST /api/calendar/connection/discover` | validate credentials transiently and list the account's calendars (for the picker); nothing stored |
-| `POST /api/calendar/sync` | one-way push: app → iCloud; tasks carry `calendar_event_uid`/`calendar_etag` (phase 3b) |
+| `POST /api/calendar/sync` | one-way push: app → iCloud (phase 3b, built); takes `utc_offset` for all-day local days; returns a per-run report `{created, updated, unchanged, deleted, failed, errors[]}`; tasks carry `calendar_event_uid`/`calendar_etag`/`calendar_synced_at` |
 
 ### Phase 4
 | Endpoint | Purpose |
@@ -317,7 +317,7 @@ generated client; optimistic updates for task moves and check-ins.
 | `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
 | `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
-| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection (phase 3a), JSON data export; phase 3b: sync button; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
 
 Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
 `<html>` (`@custom-variant dark` in `index.css`), not the media query. The choice
@@ -393,6 +393,34 @@ Phase 3a implementation notes (connection setup, built):
   PROPFIND XML (no real iCloud in tests); router tests monkeypatch the network
   functions and exercise storage, encryption at rest and error mapping against
   the real scratch Postgres.
+
+Phase 3b implementation notes (push sync + sync button, built):
+
+- **Change detection**: `calendar_synced_at` = the task's `updated_at` at the
+  last successful push. Unchanged tasks are still verified with a GET (etag
+  compare) before being skipped — the app is the master, so externally changed
+  or deleted events are re-pushed (etag conflict → unconditional re-PUT).
+- **Sync state writes never touch `updated_at`** (`save_sync_state`), otherwise
+  every task would look dirty after each sync.
+- **Deletes**: events of tasks that are no longer syncable (completed,
+  unscheduled) are deleted and their identity cleared. Tasks deleted in the app
+  leave orphan events in iCloud — v1 has no tombstones, and only events whose
+  task row still exists are ever deleted, so foreign events on the same
+  calendar are never touched.
+- **VEVENT**: `UID` = stored uuid, `DTSTAMP` = now UTC, all-day →
+  `DTSTART;VALUE=DATE` on the user's local day (client sends
+  `getTimezoneOffset()`), timed → UTC `DATE-TIME`; `SUMMARY` = title,
+  `DESCRIPTION` = description when present, RFC 5545 escaping; lines are not
+  folded (v1 simplification). Creates send `If-None-Match: *`, updates
+  `If-Match: <etag>`.
+- **DTEND is mandatory**: iCloud refuses PUTs of events without `DTEND`
+  (404/403 — documented in the caldav library's iCloud compatibility hints,
+  verified live). Timed plannings therefore get a default duration of one hour
+  (`DTEND` = start + 1h); all-day plannings end on the next day (`DTEND` is
+  non-inclusive per RFC 5545). The app has no duration field yet.
+- **UI**: the sync button lives in the connected state of the settings calendar
+  section (3c merged into 3b so the feature is testable end-to-end); the report
+  shows created/updated/unchanged/deleted/failed plus per-task error codes.
 
 ## 9. Phase 4 — multi-user design notes
 

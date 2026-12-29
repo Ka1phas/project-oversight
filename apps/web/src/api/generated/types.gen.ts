@@ -704,6 +704,54 @@ export type StatsOut = {
 };
 
 /**
+ * SyncErrorOut
+ */
+export type SyncErrorOut = {
+    /**
+     * Code
+     */
+    code: string;
+    /**
+     * Task Id
+     */
+    task_id: string;
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
+ * SyncReportOut
+ */
+export type SyncReportOut = {
+    /**
+     * Created
+     */
+    created: number;
+    /**
+     * Deleted
+     */
+    deleted: number;
+    /**
+     * Errors
+     */
+    errors: Array<SyncErrorOut>;
+    /**
+     * Failed
+     */
+    failed: number;
+    /**
+     * Unchanged
+     */
+    unchanged: number;
+    /**
+     * Updated
+     */
+    updated: number;
+};
+
+/**
  * TaskCreate
  */
 export type TaskCreate = {
@@ -1118,6 +1166,36 @@ export type DiscoverCalendarsResponses = {
 };
 
 export type DiscoverCalendarsResponse = DiscoverCalendarsResponses[keyof DiscoverCalendarsResponses];
+
+export type SyncCalendarData = {
+    body?: never;
+    path?: never;
+    query?: {
+        /**
+         * Utc Offset
+         */
+        utc_offset?: number;
+    };
+    url: '/api/calendar/sync';
+};
+
+export type SyncCalendarErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SyncCalendarError = SyncCalendarErrors[keyof SyncCalendarErrors];
+
+export type SyncCalendarResponses = {
+    /**
+     * Successful Response
+     */
+    200: SyncReportOut;
+};
+
+export type SyncCalendarResponse = SyncCalendarResponses[keyof SyncCalendarResponses];
 
 export type ListCategoriesData = {
     body?: never;
