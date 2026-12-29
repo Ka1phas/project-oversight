@@ -32,7 +32,7 @@ A single place to:
 | Topic | Decision |
 |---|---|
 | Primary user | Single user in v1; multi-user-ready schema from day one |
-| Calendar | Apple Calendar via CalDAV — designed now, built in phase 3 |
+| Calendar | Apple Calendar via CalDAV — **one-way push** (app → iCloud), single user-picked calendar, `scheduled_at` only, no series; built in phase 3 |
 | Recurring | Both: repeating tasks (auto-generated instances) and habit tracking |
 | Bilingual | UI chrome only (en/de); user content stays in the language it was written in |
 | v1 views | Kanban board, list/table, calendar view (internal dates, no provider sync yet) |
@@ -45,7 +45,7 @@ A single place to:
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
 | **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | ✅ implemented (batches A, B, C) |
-| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | next |
+| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | next |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -284,8 +284,8 @@ Batch C implementation notes:
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
 |---|---|
-| `GET/POST/DELETE /api/calendar/connection` | CalDAV account (server URL, app-specific password — stored in the secrets store, never plaintext in Postgres) |
-| `POST /api/calendar/sync` | pull/push sync; tasks carry `calendar_event_uid`/`calendar_etag` |
+| `GET/POST/DELETE /api/calendar/connection` | CalDAV account + target calendar (app-specific password in the secrets store, never plaintext in Postgres); setup discovers the account's calendars and stores the chosen one |
+| `POST /api/calendar/sync` | one-way push: app → iCloud; tasks carry `calendar_event_uid`/`calendar_etag` |
 
 ### Phase 4
 | Endpoint | Purpose |
@@ -342,18 +342,29 @@ call `PATCH /api/tasks/{id}/position` with an optimistic TanStack Query update.
 
 ## 8. Phase 3 — Apple Calendar (CalDAV) design notes
 
+Decided in design review (§11.8): **one-way push** — Oversight is the master,
+events are edited in the app, never in iCloud. Nothing is read back.
+
 - iCloud CalDAV endpoint: `https://caldav.icloud.com`; auth with Apple ID + an
   **app-specific password** (Apple requires this for CalDAV).
-- Discovery: `PROPFIND` principal → calendar-home → choose the target calendar.
-- Mapping: a task with `scheduled_at` ↔ one `VEVENT` (`UID` stored in
-  `calendar_event_uid`, `DTSTAMP`/`SEQUENCE` tracked via `calendar_etag`);
-  `due_date` maps to the event end or a `DUE`-style all-day event (decide during build).
-- Recurring tasks (phase 2) map to `VEVENT` with `RRULE` from `recurrence_rules.rrule`.
-- Sync: periodic + on-demand (`POST /api/calendar/sync`); two-way, conflict rule:
-  last-write-wins by `updated_at` vs. event `LAST-MODIFIED`, with the losing change
-  recorded as a note on the task.
-- Credentials live in the app's secrets store (the scaffold has `MISTRAL_SECRETS_ENABLED`),
-  never in Postgres plaintext.
+- **Single target calendar**: at connection setup, discover the account's
+  calendars (`PROPFIND` principal → calendar-home) and let the user pick one;
+  the chosen calendar URL is stored with the connection.
+- **Scope**: only open (not done) tasks with `scheduled_at` are synced.
+  `due_date`-only tasks are not synced. Series — templates and their
+  instances — are excluded for now (later: `VEVENT` with `RRULE`).
+- Mapping: a task ↔ one `VEVENT` (`UID` in `calendar_event_uid`, etag in
+  `calendar_etag` — columns added with the phase-3 migration). All-day
+  plannings (`scheduled_all_day`) map to `DTSTART;VALUE=DATE`, timed plannings
+  to a UTC `DATE-TIME`.
+- Sync is **push-only** (`POST /api/calendar/sync`, triggered from settings):
+  create missing events, update changed ones (via etag), delete events whose
+  task was completed, rescheduled away, or deleted. The app is the master:
+  external edits in iCloud are overwritten on the next sync, externally
+  deleted events are recreated.
+- First version: manual sync on demand; periodic/background sync later.
+- Credentials live in the app's secrets store (the scaffold has
+  `MISTRAL_SECRETS_ENABLED`), never in Postgres plaintext.
 
 ## 9. Phase 4 — multi-user design notes
 
@@ -388,3 +399,7 @@ Resolved during design review:
 7. Phase 2.5 scope — ten requirements (R1–R10, §5) collected before phase 3; built in
    batches A → B → C; project images stored as Postgres BYTEA (client-side downscaled);
    habit schedule edits apply to the future only, history untouched.
+8. Phase 3 scope — **one-way push** (app is the master, editing happens in the app,
+   nothing read back from iCloud); a single user-picked iCloud calendar; only open
+   tasks with `scheduled_at` (no `due_date`-only tasks, no series for now); manual
+   sync on demand first, periodic later.
