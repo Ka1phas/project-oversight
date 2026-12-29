@@ -1,7 +1,9 @@
 /**
- * A note list with inline editing: every note can be re-opened, its text adjusted,
- * and saved (PATCH /api/notes/{id}). Shared by the task detail modal and the project
- * page. Saving is delegated to the parent via `onUpdate`, which invalidates the query.
+ * A note list with inline editing and deleting: every note can be re-opened, its
+ * text adjusted, and saved (PATCH /api/notes/{id}), or deleted
+ * (DELETE /api/notes/{id}). Shared by the task detail modal and the project
+ * page. Saving and deleting are delegated to the parent via `onUpdate`/`onDelete`,
+ * which invalidate the query.
  */
 
 import { useState } from "react";
@@ -18,10 +20,12 @@ const wasEdited = (note: NoteOut): boolean =>
 export const NoteList = ({
   notes,
   onUpdate,
+  onDelete,
   emptyText,
 }: {
   notes: NoteOut[];
   onUpdate: (id: string, body: string) => Promise<void>;
+  onDelete?: (id: string) => Promise<void>;
   emptyText: string;
 }) => {
   const t = useT();
@@ -57,6 +61,18 @@ export const NoteList = ({
       setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
     } finally {
       setSaving(false);
+    }
+  };
+
+  const remove = async (id: string) => {
+    if (onDelete === undefined || !window.confirm(t("common.confirmDelete"))) {
+      return;
+    }
+    setError(null);
+    try {
+      await onDelete(id);
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
     }
   };
 
@@ -98,13 +114,25 @@ export const NoteList = ({
                     {formatDateTime(note.created_at, locale)}
                     {wasEdited(note) && ` · ${t("notes.edited")}`}
                   </p>
-                  <button
-                    type="button"
-                    className="shrink-0 text-xs text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400"
-                    onClick={() => startEdit(note)}
-                  >
-                    {t("notes.edit")}
-                  </button>
+                  <div className="flex shrink-0 items-center gap-3">
+                    <button
+                      type="button"
+                      className="text-xs text-gray-400 hover:text-indigo-600 dark:hover:text-indigo-400"
+                      onClick={() => startEdit(note)}
+                    >
+                      {t("notes.edit")}
+                    </button>
+                    {onDelete !== undefined && (
+                      <button
+                        type="button"
+                        className="text-xs text-gray-400 hover:text-red-600"
+                        aria-label={t("common.delete")}
+                        onClick={() => void remove(note.id)}
+                      >
+                        ✕
+                      </button>
+                    )}
+                  </div>
                 </div>
               </>
             )}

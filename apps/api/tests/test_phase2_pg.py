@@ -201,3 +201,60 @@ def test_habit_entry_delete_and_owner_scope(scratch_url: str) -> None:
             await _dispose()
 
     asyncio.run(scenario())
+
+
+def test_habit_edit_name_and_schedule(scratch_url: str) -> None:
+    """Phase 2.5 R1: PATCH edits name/schedule; history untouched; due follows the new rule."""
+
+    async def scenario() -> None:
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=_client_app()), base_url="http://test"
+            ) as client:
+                response = await client.post(
+                    "/api/habits", json={"name": "Lesen", "rrule": "FREQ=WEEKLY;BYDAY=MO"}
+                )
+                assert response.status_code == 201
+                habit = response.json()
+
+                # A check-in before the edit is history and must survive it.
+                today = date.today()
+                response = await client.post(
+                    f"/api/habits/{habit['id']}/entries",
+                    json={"entry_date": today.isoformat(), "status": "done"},
+                )
+                assert response.status_code == 201
+
+                # Edit name and rhythm.
+                response = await client.patch(
+                    f"/api/habits/{habit['id']}",
+                    json={"name": "Lesen täglich", "rrule": "FREQ=DAILY"},
+                )
+                assert response.status_code == 200
+                assert response.json()["name"] == "Lesen täglich"
+                assert response.json()["rrule"] == "FREQ=DAILY"
+
+                # Invalid rules are refused and change nothing.
+                response = await client.patch(f"/api/habits/{habit['id']}", json={"rrule": "BOGUS"})
+                assert response.status_code == 400
+                assert response.json()["detail"] == "invalid_rrule"
+                response = await client.get(f"/api/habits/{habit['id']}")
+                assert response.json()["rrule"] == "FREQ=DAILY"
+
+                # History untouched by the schedule change.
+                response = await client.get(f"/api/habits/{habit['id']}/stats")
+                assert response.json()["total_entries"] == 1
+
+                # The new rule drives due computation: daily occurs today.
+                response = await client.get(
+                    "/api/today", params={"date": today.isoformat(), "utc_offset": 0}
+                )
+                assert response.status_code == 200
+                due_ids = [item["habit"]["id"] for item in response.json()["habits"]]
+                assert habit["id"] in due_ids
+        finally:
+            await _dispose()
+
+    asyncio.run(scenario())

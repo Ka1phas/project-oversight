@@ -206,8 +206,8 @@ Implementation notes (deviations and simplifications vs. the original sketch):
   open); longest streak = longest run of consecutive `done` days; completion
   rate = `done` entries in the last 30 days / 30. A `skipped` or missing day
   breaks a streak. Check-in is an upsert per habit and day.
-- **Habit UI** covers create, check-in, stats, 14-day history, archive, delete;
-  editing a habit's name/schedule in the UI is not built yet.
+- **Habit UI** covers create, edit (name, description, color, schedule preset —
+  phase 2.5 R1), check-in, stats, 14-day history, archive, delete.
 
 ### Today view (added after phase 2)
 `GET /api/today?date=<local today>&utc_offset=<JS getTimezoneOffset()>` aggregates
@@ -235,21 +235,30 @@ correct day in any timezone. The task detail edits date + optional time
 Ten requirements, fixed in design review, built in three batches (each its own
 branch + PR per the AGENTS.md workflow), in order **A → B → C**:
 
-| # | Requirement | Batch | Notes |
-|---|---|---|---|
-| R1 | **Habit editing** — name and schedule (rrule) editable in the UI | A | `PATCH /api/habits/{id}` exists; rhythm changes apply to the **future only** — check-in history and streaks are facts and stay untouched; rule dtstart remains the habit's creation day |
-| R2 | **Note delete & link edit in the UI** | A | buttons wired to the existing `DELETE /api/notes/{id}` and `PATCH /api/links/{id}` |
-| R3 | **Quick capture on `/today`** — inline form to create a task without leaving the page | A | title required; optional project/category; lands in the matching today group |
-| R4 | **Calendar week view** — month/week toggle on `/calendar` | B | reuses `GET /api/calendar` with a 7-day range |
-| R5 | **Search** across tasks (title/description), projects (name/description) and notes (body) | B | plain substring match (ILIKE), no full-text index in 2.5; results grouped by type |
-| R6 | **Project archive filter** — hide/show archived + completed projects on `/projects` | B | API `status` filter exists; UI chips to be built |
-| R7 | **Dark-mode toggle** — light/dark/system in settings | A | `dark:` classes exist everywhere; choice persisted (cookie), follows system by default |
-| R8 | **Data export** — JSON backup of all user data on demand | C | `GET /api/export`, download triggered from settings |
-| R9 | **Project grouping by category** on `/projects` | B | category headings, uncategorized group last |
-| R10 | **Project images** — upload per project, shown as thumbnail in the overview and in the detail view | C | client-side downscale before upload (max ~1024 px, WebP with JPEG fallback) to keep file size small; stored as `projects.image` BYTEA + `image_mime` in Postgres (no extra infrastructure, included in export/backups); served via `GET /api/projects/{id}/image` with cache headers; the same image serves thumbnail and detail (CSS-scaled) |
+| # | Requirement | Batch | Status | Notes |
+|---|---|---|---|---|
+| R1 | **Habit editing** — name and schedule (rrule) editable in the UI | A | ✅ implemented | `PATCH /api/habits/{id}` exists; rhythm changes apply to the **future only** — check-in history and streaks are facts and stay untouched; rule dtstart remains the habit's creation day; custom rules the presets cannot parse stay read-only |
+| R2 | **Note delete & link edit in the UI** | A | ✅ implemented | buttons wired to the existing `DELETE /api/notes/{id}` and `PATCH /api/links/{id}`; shared `LinkList` component (inline edit + delete) replaces the duplicated lists |
+| R3 | **Quick capture on `/today`** — inline form to create a task without leaving the page | A | ✅ implemented | title required; optional project; when: due today / scheduled today (all-day) / no date (backlog) |
+| R4 | **Calendar week view** — month/week toggle on `/calendar` | B | open | reuses `GET /api/calendar` with a 7-day range |
+| R5 | **Search** across tasks (title/description), projects (name/description) and notes (body) | B | open | plain substring match (ILIKE), no full-text index in 2.5; results grouped by type |
+| R6 | **Project archive filter** — hide/show archived + completed projects on `/projects` | B | open | API `status` filter exists; UI chips to be built |
+| R7 | **Dark-mode toggle** — light/dark/system in settings | A | ✅ implemented | `dark:` classes key off a `.dark` class on `<html>` (`@custom-variant dark`); choice persisted in a `theme` cookie, applied pre-paint by an inline init script; "system" follows `prefers-color-scheme` |
+| R8 | **Data export** — JSON backup of all user data on demand | C | open | `GET /api/export`, download triggered from settings |
+| R9 | **Project grouping by category** on `/projects` | B | open | category headings, uncategorized group last |
+| R10 | **Project images** — upload per project, shown as thumbnail in the overview and in the detail view | C | open | client-side downscale before upload (max ~1024 px, WebP with JPEG fallback) to keep file size small; stored as `projects.image` BYTEA + `image_mime` in Postgres (no extra infrastructure, included in export/backups); served via `GET /api/projects/{id}/image` with cache headers; the same image serves thumbnail and detail (CSS-scaled) |
 
 **Batches:** A = R1, R2, R3, R7 (UI completion) · B = R4, R5, R6, R9 (views &
 orientation) · C = R8, R10 (data & media).
+
+Batch A implementation notes:
+
+- **Habit create/edit share one `HabitForm` modal** (presets daily/weekly/monthly,
+  built and parsed by `src/lib/recurrence.ts`); the habits page keeps only list +
+  cards, the card gained an edit button.
+- **All task and habit mutations now also invalidate the `today` query** — before
+  batch A, check-ins and task changes did not refresh the today view (the query
+  key `["today", date]` matched no invalidation prefix).
 
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
@@ -273,13 +282,20 @@ generated client; optimistic updates for task moves and check-ins.
 | Route | Screen | Key components |
 |---|---|---|
 | `/` | redirects to `/today` (the today view claims the landing page) | — |
-| `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in | section lists, compact habit rows with done/skipped buttons, click → task detail |
+| `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in, plus quick capture (create a task due/scheduled today or undated) | section lists, compact habit rows with done/skipped buttons, quick-capture form, click → task detail |
 | `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
 | `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, recurrence section, notes thread, links), `NoteComposer`, `LinkList` |
 | `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), series-template toggle, sortable table, inline status change |
 | `/calendar` | month calendar of scheduled/due tasks | `CalendarGrid`, day cell with task chips, click → task detail |
-| `/habits` | habit list + today check-in | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, create form with schedule preset |
-| `/settings` | language switch (en/de); phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, `CalendarConnectionForm` |
+| `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management; phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnectionForm` |
+
+Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
+`<html>` (`@custom-variant dark` in `index.css`), not the media query. The choice
+lives in a `theme` cookie (default `system`); an inline init script in the root
+document applies it before first paint, and `ThemeProvider` (`src/theme.tsx`)
+adopts it on mount and follows `prefers-color-scheme` changes while set to
+`system`.
 
 Drag-and-drop: on drop, compute the new fractional `position` between neighbors and
 call `PATCH /api/tasks/{id}/position` with an optimistic TanStack Query update.

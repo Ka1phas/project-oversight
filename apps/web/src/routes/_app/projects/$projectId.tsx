@@ -14,13 +14,16 @@ import {
   useCreateLink,
   useCreateProjectNote,
   useDeleteLink,
+  useDeleteNote,
   useDeleteProject,
+  useUpdateLink,
   useUpdateNote,
   useUpdateProject,
 } from "@/api/queries";
 import type { ProjectStatus } from "@/api/queries";
 import { CategoryBadge } from "@/components/category-badge";
 import { KanbanBoard } from "@/components/kanban-board";
+import { LinkList } from "@/components/link-list";
 import { NoteList } from "@/components/note-list";
 import { ProjectForm } from "@/components/project-form";
 import { TaskDetail } from "@/components/task-detail";
@@ -40,9 +43,11 @@ const ProjectPage = () => {
 
   const updateProject = useUpdateProject();
   const updateNote = useUpdateNote();
+  const deleteNote = useDeleteNote();
   const deleteProject = useDeleteProject();
   const createNote = useCreateProjectNote();
   const createLink = useCreateLink();
+  const updateLink = useUpdateLink();
   const deleteLink = useDeleteLink();
 
   const [editOpen, setEditOpen] = useState(false);
@@ -79,6 +84,13 @@ const ProjectPage = () => {
 
   const updateNoteBody = (id: string, body: string) =>
     updateNote.mutateAsync({ id, body: { body } }).then(() => undefined);
+
+  const deleteNoteById = (id: string) => deleteNote.mutateAsync(id).then(() => undefined);
+
+  const updateLinkById = (id: string, draft: { url: string; title: string | null }) =>
+    updateLink.mutateAsync({ id, body: draft }).then(() => undefined);
+
+  const deleteLinkById = (id: string) => deleteLink.mutateAsync(id).then(() => undefined);
 
   const addLink = async () => {
     if (linkUrl.trim() === "") {
@@ -149,7 +161,12 @@ const ProjectPage = () => {
         <section className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
           <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h2>
           <div className="mb-2">
-            <NoteList notes={notes.data ?? []} onUpdate={updateNoteBody} emptyText={t("tasks.noNotes")} />
+            <NoteList
+              notes={notes.data ?? []}
+              onUpdate={updateNoteBody}
+              onDelete={deleteNoteById}
+              emptyText={t("tasks.noNotes")}
+            />
           </div>
           <div className="flex gap-2">
             <input
@@ -171,32 +188,14 @@ const ProjectPage = () => {
 
         <section className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
           <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.links")}</h2>
-          <ul className="mb-2 flex flex-col gap-1">
-            {links.data?.map((link) => (
-              <li
-                key={link.id}
-                className="flex items-center justify-between gap-2 rounded-md bg-gray-50 px-3 py-2 text-sm dark:bg-gray-800"
-              >
-                <a
-                  href={link.url}
-                  target="_blank"
-                  rel="noreferrer"
-                  className="truncate text-indigo-600 hover:underline dark:text-indigo-400"
-                >
-                  {link.title ?? link.url}
-                </a>
-                <button
-                  type="button"
-                  className="text-xs text-gray-400 hover:text-red-600"
-                  onClick={() => void deleteLink.mutateAsync(link.id)}
-                  aria-label={t("common.delete")}
-                >
-                  ✕
-                </button>
-              </li>
-            ))}
-            {links.data?.length === 0 && <li className="text-sm text-gray-400">{t("tasks.noLinks")}</li>}
-          </ul>
+          <div className="mb-2">
+            <LinkList
+              links={links.data ?? []}
+              onUpdate={updateLinkById}
+              onDelete={deleteLinkById}
+              emptyText={t("tasks.noLinks")}
+            />
+          </div>
           <div className="flex flex-col gap-2 sm:flex-row">
             <input
               className={inputClass}

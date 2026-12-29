@@ -12,6 +12,7 @@ import type { ReactNode } from "react";
 import { DEFAULT_APP_NAME } from "@/app-name";
 import { useRootTexts } from "@/root-screens";
 import { contributedRootScreens } from "@/root-screens-source";
+import { themeInitScript } from "@/theme";
 import { WEB_APP_BACKGROUND, WEB_APP_MANIFEST_PATH } from "@/web-app-manifest";
 
 import appCss from "@/index.css?url";
@@ -40,6 +41,8 @@ const RootDocument = ({ children }: { children: ReactNode }) => {
     <html lang={lang} dir={dir} suppressHydrationWarning>
       <head>
         <HeadContent />
+        {/* Applies the cookie theme before first paint, so a dark choice never flashes light. */}
+        <script dangerouslySetInnerHTML={{ __html: themeInitScript }} />
       </head>
       <body>
         {children}

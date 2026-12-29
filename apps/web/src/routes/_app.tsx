@@ -7,6 +7,7 @@ import { Link, Outlet, createFileRoute } from "@tanstack/react-router";
 
 import { LocaleSwitcher } from "@/components/locale-switcher";
 import { LocaleProvider, useT } from "@/i18n/locale";
+import { ThemeProvider } from "@/theme";
 
 const navItems = [
   { to: "/today", key: "nav.today" },
@@ -45,14 +46,16 @@ const Header = () => {
 };
 
 const AppLayout = () => (
-  <LocaleProvider>
-    <div className="min-h-full bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
-      <Header />
-      <main className="mx-auto max-w-6xl px-4 py-6">
-        <Outlet />
-      </main>
-    </div>
-  </LocaleProvider>
+  <ThemeProvider>
+    <LocaleProvider>
+      <div className="min-h-full bg-gray-50 text-gray-900 dark:bg-gray-950 dark:text-gray-100">
+        <Header />
+        <main className="mx-auto max-w-6xl px-4 py-6">
+          <Outlet />
+        </main>
+      </div>
+    </LocaleProvider>
+  </ThemeProvider>
 );
 
 export const Route = createFileRoute("/_app")({

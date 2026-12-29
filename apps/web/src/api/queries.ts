@@ -262,7 +262,7 @@ export const useCreateTask = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: TaskCreate) => unwrap(createTask({ body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
   });
 };
 
@@ -271,7 +271,7 @@ export const useUpdateTask = () => {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: TaskPatch }) =>
       unwrap(updateTask({ path: { task_id: id }, body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
   });
 };
 
@@ -280,7 +280,7 @@ export const useMoveTask = () => {
   return useMutation({
     mutationFn: ({ id, status, position }: { id: string; status: TaskStatus; position: number }) =>
       unwrap(moveTask({ path: { task_id: id }, body: { status, position }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks),
+    onSuccess: () => invalidate(keys.tasks, keys.today),
   });
 };
 
@@ -288,7 +288,7 @@ export const useDeleteTask = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => unwrap(deleteTask({ path: { task_id: id }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.links, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.links, keys.calendar, keys.today),
   });
 };
 
@@ -390,7 +390,7 @@ export const useCreateHabit = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (body: HabitCreate) => unwrap(createHabit({ body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.habits),
+    onSuccess: () => invalidate(keys.habits, keys.today),
   });
 };
 
@@ -399,7 +399,7 @@ export const useUpdateHabit = () => {
   return useMutation({
     mutationFn: ({ id, body }: { id: string; body: HabitPatch }) =>
       unwrap(updateHabit({ path: { habit_id: id }, body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.habits),
+    onSuccess: () => invalidate(keys.habits, keys.today),
   });
 };
 
@@ -407,7 +407,7 @@ export const useDeleteHabit = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => unwrap(deleteHabit({ path: { habit_id: id }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.habits),
+    onSuccess: () => invalidate(keys.habits, keys.today),
   });
 };
 
@@ -416,7 +416,7 @@ export const useCheckInHabit = () => {
   return useMutation({
     mutationFn: ({ habitId, body }: { habitId: string; body: EntryCreate }) =>
       unwrap(checkInHabit({ path: { habit_id: habitId }, body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.habits),
+    onSuccess: () => invalidate(keys.habits, keys.today),
   });
 };
 
@@ -425,7 +425,7 @@ export const useDeleteHabitEntry = () => {
   return useMutation({
     mutationFn: (entryId: string) =>
       unwrap(deleteHabitEntry({ path: { entry_id: entryId }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.habits),
+    onSuccess: () => invalidate(keys.habits, keys.today),
   });
 };
 
@@ -434,7 +434,7 @@ export const useSetRecurrence = () => {
   return useMutation({
     mutationFn: ({ taskId, body }: { taskId: string; body: RecurrenceIn }) =>
       unwrap(setTaskRecurrence({ path: { task_id: taskId }, body, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
   });
 };
 
@@ -443,7 +443,7 @@ export const useClearRecurrence = () => {
   return useMutation({
     mutationFn: (taskId: string) =>
       unwrap(clearTaskRecurrence({ path: { task_id: taskId }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
   });
 };
 
@@ -452,6 +452,6 @@ export const useCompleteTask = () => {
   return useMutation({
     mutationFn: (taskId: string) =>
       unwrap(completeTask({ path: { task_id: taskId }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.calendar),
+    onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
   });
 };
