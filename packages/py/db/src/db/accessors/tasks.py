@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from db.accessors import recurrence_rules as rule_accessors
+from db.accessors._ilike import ilike_pattern
 from db.models.recurrence_rules import RecurrenceRule
 from db.models.tasks import Task
 from db.models.users import utcnow
@@ -52,6 +53,32 @@ async def list_tasks(
     if due_after is not None:
         stmt = stmt.where(Task.due_date >= due_after)
     stmt = stmt.order_by(Task.status, Task.position, Task.created_at).limit(limit).offset(offset)
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def search_tasks(
+    session: AsyncSession, owner_id: UUID, query: str, *, limit: int = 20
+) -> Sequence[Task]:
+    """Non-template tasks whose title or description contains ``query`` (case-insensitive).
+
+    Series templates stay hidden, like in every list; their instances carry the
+    same title and are found instead.
+    """
+    pattern = ilike_pattern(query)
+    stmt = (
+        select(Task)
+        .where(
+            Task.owner_id == owner_id,
+            Task.recurrence_rule_id.is_(None),
+            or_(
+                Task.title.ilike(pattern, escape="\\"),
+                Task.description.ilike(pattern, escape="\\"),
+            ),
+        )
+        .order_by(Task.created_at)
+        .limit(limit)
+    )
     result = await session.execute(stmt)
     return result.scalars().all()
 

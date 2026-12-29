@@ -101,6 +101,18 @@ export const monthGrid = (year: number, month: number): string[][] => {
   return weeks;
 };
 
+/** The Monday-first week (7 day keys) containing the given day key (phase 2.5 R4). */
+export const weekGrid = (dayKey: string): string[] => {
+  const date = dayKeyToDate(dayKey);
+  const monday = new Date(date);
+  monday.setDate(date.getDate() - ((date.getDay() + 6) % 7));
+  return Array.from({ length: 7 }, (_, i) => {
+    const day = new Date(monday);
+    day.setDate(monday.getDate() + i);
+    return localDay(day.toISOString());
+  });
+};
+
 /** The localized month title, e.g. "January 2026" / "Januar 2026". */
 export const monthTitle = (year: number, month: number, locale: Locale): string =>
   new Intl.DateTimeFormat(intlLocale(locale), { month: "long", year: "numeric" }).format(

@@ -42,6 +42,7 @@ import {
   listTasks,
   listTaskNotes,
   moveTask,
+  search,
   setTaskRecurrence,
   updateCategory,
   updateHabit,
@@ -76,6 +77,7 @@ export type {
   NoteOut,
   ProjectOut,
   RecurrenceRuleOut,
+  SearchOut,
   StatsOut as HabitStats,
   TaskOut,
   TodayOut,
@@ -112,6 +114,7 @@ export const keys = {
   calendar: ["calendar"] as const,
   habits: ["habits"] as const,
   today: ["today"] as const,
+  search: ["search"] as const,
 };
 
 export const meQuery = queryOptions({
@@ -384,6 +387,14 @@ export const todayQuery = (date: string, utcOffset: number) =>
   queryOptions({
     queryKey: [...keys.today, date],
     queryFn: () => unwrap(getToday({ query: { date, utc_offset: utcOffset }, throwOnError: true })),
+  });
+
+/** Substring search across tasks, projects and notes (phase 2.5 R5); inactive while the query is blank. */
+export const searchQuery = (q: string) =>
+  queryOptions({
+    queryKey: [...keys.search, q],
+    queryFn: () => unwrap(search({ query: { q }, throwOnError: true })),
+    enabled: q.trim() !== "",
   });
 
 export const useCreateHabit = () => {

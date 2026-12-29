@@ -750,6 +750,51 @@
         "title": "NotePatch",
         "type": "object"
       },
+      "NoteSearchOut": {
+        "properties": {
+          "body": {
+            "title": "Body",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "task_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
+          }
+        },
+        "required": [
+          "id",
+          "body",
+          "project_id",
+          "task_id"
+        ],
+        "title": "NoteSearchOut",
+        "type": "object"
+      },
       "ProjectCreate": {
         "properties": {
           "category_id": {
@@ -982,6 +1027,30 @@
         "title": "ProjectPatch",
         "type": "object"
       },
+      "ProjectSearchOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "name": {
+            "title": "Name",
+            "type": "string"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "name",
+          "status"
+        ],
+        "title": "ProjectSearchOut",
+        "type": "object"
+      },
       "RecurrenceIn": {
         "properties": {
           "count": {
@@ -1108,6 +1177,38 @@
           "created_at"
         ],
         "title": "RecurrenceRuleOut",
+        "type": "object"
+      },
+      "SearchOut": {
+        "properties": {
+          "notes": {
+            "items": {
+              "$ref": "#/components/schemas/NoteSearchOut"
+            },
+            "title": "Notes",
+            "type": "array"
+          },
+          "projects": {
+            "items": {
+              "$ref": "#/components/schemas/ProjectSearchOut"
+            },
+            "title": "Projects",
+            "type": "array"
+          },
+          "tasks": {
+            "items": {
+              "$ref": "#/components/schemas/TaskSearchOut"
+            },
+            "title": "Tasks",
+            "type": "array"
+          }
+        },
+        "required": [
+          "tasks",
+          "projects",
+          "notes"
+        ],
+        "title": "SearchOut",
         "type": "object"
       },
       "StatsOut": {
@@ -1616,6 +1717,43 @@
           "position"
         ],
         "title": "TaskPosition",
+        "type": "object"
+      },
+      "TaskSearchOut": {
+        "properties": {
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "project_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Project Id"
+          },
+          "status": {
+            "title": "Status",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "id",
+          "title",
+          "status",
+          "project_id"
+        ],
+        "title": "TaskSearchOut",
         "type": "object"
       },
       "TodayOut": {
@@ -3318,6 +3456,62 @@
         "summary": "Get a series rule",
         "tags": [
           "recurrence-rules"
+        ]
+      }
+    },
+    "/api/search": {
+      "get": {
+        "operationId": "search",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "q",
+            "required": true,
+            "schema": {
+              "maxLength": 200,
+              "minLength": 1,
+              "title": "Q",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "limit",
+            "required": false,
+            "schema": {
+              "default": 20,
+              "maximum": 50,
+              "minimum": 1,
+              "title": "Limit",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SearchOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Search tasks, projects and notes",
+        "tags": [
+          "search"
         ]
       }
     },
