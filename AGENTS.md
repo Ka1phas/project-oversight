@@ -57,4 +57,14 @@ A change is done only when all of this holds:
   4. On approval the agent merges locally (`git merge --no-ff`), pushes `main` (GitHub then marks the PR as merged automatically), deletes the branch locally and remotely, and returns to `main`.
   If the app ever gains write permissions, steps 2–4 move to the API.
 - Third-party code stays exactly pinned: `bun.lock` and `uv.lock` are committed, and lockfile or hash checks are never weakened. GitHub Actions (once CI exists) are pinned by full commit SHA with the version in a comment, e.g. `uses: actions/checkout@<40 chars>  # v4` — look the SHA up in the action's repository, never from memory.
-- PR descriptions state the problem and why it matters first, then the solution; full sentences rather than keyword chains; say openly what was not tested.
+- PR descriptions follow a fixed structure, in this order, written for a human
+  reader first:
+  1. **Summary** — one or two sentences: what the change contains and why it
+     matters, understandable without technical knowledge.
+  2. **Features** — a bullet list of the user-visible functions, each with a
+     short description of what it does and how to use it. Skip this section when
+     a change has no user-visible functions (e.g. pure refactorings or fixes).
+  3. **Technical notes** — implementation details, bugs fixed, schema or API
+     changes; may be as compact as needed.
+  4. **Tests** — what was run and, stated openly, what was not tested.
+  Full sentences rather than keyword chains.
