@@ -18,20 +18,15 @@ import {
   useCreateTaskNote,
   useDeleteLink,
   useDeleteTask,
+  useUpdateNote,
   useUpdateTask,
 } from "@/api/queries";
 import type { TaskPriority, TaskStatus } from "@/api/queries";
 import { CategoryBadge } from "@/components/category-badge";
+import { NoteList } from "@/components/note-list";
 import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
-import {
-  formatDate,
-  formatDateTime,
-  fromDateInput,
-  fromDatetimeLocalInput,
-  toDateInput,
-  toDatetimeLocalInput,
-} from "@/lib/dates";
+import { formatDate, fromDateInput, fromDatetimeLocalInput, toDateInput, toDatetimeLocalInput } from "@/lib/dates";
 
 export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () => void }) => {
   const t = useT();
@@ -44,6 +39,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const categories = useQuery(categoriesQuery);
 
   const updateTask = useUpdateTask();
+  const updateNote = useUpdateNote();
   const deleteTask = useDeleteTask();
   const createNote = useCreateTaskNote();
   const createLink = useCreateLink();
@@ -137,6 +133,9 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
     await createNote.mutateAsync({ taskId, body: noteBody.trim() });
     setNoteBody("");
   };
+
+  const updateNoteBody = (id: string, body: string) =>
+    updateNote.mutateAsync({ id, body: { body } }).then(() => undefined);
 
   const addLink = async () => {
     if (linkUrl.trim() === "") {
@@ -236,15 +235,9 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
 
         <section>
           <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h3>
-          <ul className="mb-2 flex flex-col gap-2">
-            {notes.data?.map((note) => (
-              <li key={note.id} className="rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-800">
-                <p className="whitespace-pre-wrap text-gray-800 dark:text-gray-200">{note.body}</p>
-                <p className="mt-1 text-xs text-gray-400">{formatDateTime(note.created_at, locale)}</p>
-              </li>
-            ))}
-            {notes.data?.length === 0 && <li className="text-sm text-gray-400">{t("tasks.noNotes")}</li>}
-          </ul>
+          <div className="mb-2">
+            <NoteList notes={notes.data ?? []} onUpdate={updateNoteBody} emptyText={t("tasks.noNotes")} />
+          </div>
           <div className="flex gap-2">
             <input
               className={inputClass}

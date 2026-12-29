@@ -15,22 +15,22 @@ import {
   useCreateProjectNote,
   useDeleteLink,
   useDeleteProject,
+  useUpdateNote,
   useUpdateProject,
 } from "@/api/queries";
 import type { ProjectStatus } from "@/api/queries";
 import { CategoryBadge } from "@/components/category-badge";
 import { KanbanBoard } from "@/components/kanban-board";
+import { NoteList } from "@/components/note-list";
 import { ProjectForm } from "@/components/project-form";
 import { TaskDetail } from "@/components/task-detail";
 import { ErrorNote, inputClass, secondaryButtonClass } from "@/components/ui";
-import { useLocale, useT } from "@/i18n/locale";
-import { formatDateTime } from "@/lib/dates";
+import { useT } from "@/i18n/locale";
 
 const ProjectPage = () => {
   const { projectId } = Route.useParams();
   const navigate = useNavigate();
   const t = useT();
-  const { locale } = useLocale();
 
   const project = useQuery(projectQuery(projectId));
   const categories = useQuery(categoriesQuery);
@@ -39,6 +39,7 @@ const ProjectPage = () => {
   const links = useQuery(linksQuery({ projectId }));
 
   const updateProject = useUpdateProject();
+  const updateNote = useUpdateNote();
   const deleteProject = useDeleteProject();
   const createNote = useCreateProjectNote();
   const createLink = useCreateLink();
@@ -75,6 +76,9 @@ const ProjectPage = () => {
     await createNote.mutateAsync({ projectId, body: noteBody.trim() });
     setNoteBody("");
   };
+
+  const updateNoteBody = (id: string, body: string) =>
+    updateNote.mutateAsync({ id, body: { body } }).then(() => undefined);
 
   const addLink = async () => {
     if (linkUrl.trim() === "") {
@@ -144,15 +148,9 @@ const ProjectPage = () => {
       <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
         <section className="rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
           <h2 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h2>
-          <ul className="mb-2 flex flex-col gap-2">
-            {notes.data?.map((note) => (
-              <li key={note.id} className="rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-800">
-                <p className="whitespace-pre-wrap">{note.body}</p>
-                <p className="mt-1 text-xs text-gray-400">{formatDateTime(note.created_at, locale)}</p>
-              </li>
-            ))}
-            {notes.data?.length === 0 && <li className="text-sm text-gray-400">{t("tasks.noNotes")}</li>}
-          </ul>
+          <div className="mb-2">
+            <NoteList notes={notes.data ?? []} onUpdate={updateNoteBody} emptyText={t("tasks.noNotes")} />
+          </div>
           <div className="flex gap-2">
             <input
               className={inputClass}
