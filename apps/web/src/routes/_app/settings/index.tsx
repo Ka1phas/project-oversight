@@ -8,10 +8,19 @@ import { categoriesQuery, useCreateCategory, useDeleteCategory } from "@/api/que
 import { ErrorNote, Field, buttonClass, inputClass } from "@/components/ui";
 import { locales } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/locale";
+import { useTheme } from "@/theme";
+import type { Theme } from "@/theme";
+
+const themeOptions: { id: Theme; label: "settings.themeSystem" | "settings.themeLight" | "settings.themeDark" }[] = [
+  { id: "system", label: "settings.themeSystem" },
+  { id: "light", label: "settings.themeLight" },
+  { id: "dark", label: "settings.themeDark" },
+];
 
 const SettingsPage = () => {
   const t = useT();
   const { locale, setLocale } = useLocale();
+  const { theme, setTheme } = useTheme();
 
   const categories = useQuery(categoriesQuery);
   const createCategory = useCreateCategory();
@@ -63,6 +72,33 @@ const SettingsPage = () => {
           ))}
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.languageHint")}</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("settings.theme")}</h2>
+        <div className="flex gap-3">
+          {themeOptions.map(({ id, label }) => (
+            <label
+              key={id}
+              className={`flex cursor-pointer items-center gap-2 rounded-lg border px-4 py-2 ${
+                theme === id
+                  ? "border-indigo-500 bg-indigo-50 dark:bg-indigo-950"
+                  : "border-gray-300 dark:border-gray-600"
+              }`}
+            >
+              <input
+                type="radio"
+                name="theme"
+                value={id}
+                checked={theme === id}
+                onChange={() => setTheme(id)}
+                className="accent-indigo-600"
+              />
+              <span className="text-sm">{t(label)}</span>
+            </label>
+          ))}
+        </div>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.themeHint")}</p>
       </section>
 
       <section className="flex flex-col gap-3">

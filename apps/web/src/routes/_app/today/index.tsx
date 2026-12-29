@@ -4,12 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { projectsQuery, todayQuery, useCheckInHabit } from "@/api/queries";
+import { projectsQuery, todayQuery, useCheckInHabit, useCreateTask } from "@/api/queries";
 import type { TaskOut } from "@/api/queries";
 import { TaskDetail } from "@/components/task-detail";
-import { ErrorNote, secondaryButtonClass } from "@/components/ui";
+import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
-import { formatDate, formatTime, todayKey } from "@/lib/dates";
+import { combineScheduled, formatDate, formatTime, todayKey } from "@/lib/dates";
 
 const priorityDot: Record<string, string> = {
   high: "bg-red-500",
@@ -29,7 +29,35 @@ const TodayPage = () => {
   const today = useQuery(todayQuery(date, utcOffset));
   const projects = useQuery(projectsQuery());
   const checkIn = useCheckInHabit();
+  const createTask = useCreateTask();
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
+
+  // Quick capture: a task straight from this page, due/scheduled today or undated.
+  const [quickTitle, setQuickTitle] = useState("");
+  const [quickProjectId, setQuickProjectId] = useState("");
+  const [quickWhen, setQuickWhen] = useState<"due" | "scheduled" | "none">("due");
+  const [quickError, setQuickError] = useState<string | null>(null);
+
+  const quickAdd = async () => {
+    const title = quickTitle.trim();
+    if (title === "") {
+      return;
+    }
+    setQuickError(null);
+    const base = { title, project_id: quickProjectId === "" ? null : quickProjectId };
+    const body =
+      quickWhen === "due"
+        ? { ...base, status: "todo" as const, due_date: date }
+        : quickWhen === "scheduled"
+          ? { ...base, status: "todo" as const, ...combineScheduled(date, "") }
+          : { ...base, status: "backlog" as const };
+    try {
+      await createTask.mutateAsync(body);
+      setQuickTitle("");
+    } catch (cause) {
+      setQuickError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
 
   const projectName = (id: string | null) => projects.data?.find((p) => p.id === id)?.name;
 
@@ -69,6 +97,59 @@ const TodayPage = () => {
         <h1 className="text-2xl font-semibold">{t("today.title")}</h1>
         <p className="mt-1 text-sm text-gray-400">{formatDate(`${date}T12:00:00`, locale)}</p>
       </div>
+
+      <section className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
+        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t("today.quickAdd")}</h2>
+        {quickError !== null && <ErrorNote message={quickError} />}
+        <div className="flex flex-wrap items-end gap-3">
+          <Field label={t("tasks.taskTitle")}>
+            <input
+              className={`${inputClass} w-64`}
+              placeholder={t("today.quickPlaceholder")}
+              value={quickTitle}
+              onChange={(event) => setQuickTitle(event.target.value)}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") {
+                  void quickAdd();
+                }
+              }}
+            />
+          </Field>
+          <Field label={t("tasks.project")}>
+            <select
+              className={inputClass}
+              value={quickProjectId}
+              onChange={(event) => setQuickProjectId(event.target.value)}
+            >
+              <option value="">{t("tasks.noProject")}</option>
+              {projects.data?.map((project) => (
+                <option key={project.id} value={project.id}>
+                  {project.name}
+                </option>
+              ))}
+            </select>
+          </Field>
+          <Field label={t("today.quickWhen")}>
+            <select
+              className={inputClass}
+              value={quickWhen}
+              onChange={(event) => setQuickWhen(event.target.value as "due" | "scheduled" | "none")}
+            >
+              <option value="due">{t("today.whenDueToday")}</option>
+              <option value="scheduled">{t("today.whenScheduledToday")}</option>
+              <option value="none">{t("today.whenNoDate")}</option>
+            </select>
+          </Field>
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={createTask.isPending}
+            onClick={() => void quickAdd()}
+          >
+            {t("common.add")}
+          </button>
+        </div>
+      </section>
 
       {today.isError && <ErrorNote message={t("errors.loadFailed")} onRetry={() => void today.refetch()} />}
       {today.isPending && <p className="text-sm text-gray-400">{t("common.loading")}</p>}

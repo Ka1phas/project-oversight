@@ -1,4 +1,4 @@
-/** `/habits`: habit list with check-ins, plus the create form (phase 2). */
+/** `/habits`: habit list with check-ins; create and edit happen in the HabitForm modal. */
 
 import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
@@ -6,117 +6,25 @@ import { useState } from "react";
 
 import { habitsQuery, useCreateHabit } from "@/api/queries";
 import { HabitCard } from "@/components/habit-card";
-import { ErrorNote, Field, buttonClass, inputClass } from "@/components/ui";
-import { useLocale, useT } from "@/i18n/locale";
-import { weekdayNames } from "@/lib/dates";
-import { buildRrule } from "@/lib/recurrence";
+import { HabitForm } from "@/components/habit-form";
+import { ErrorNote, buttonClass } from "@/components/ui";
+import { useT } from "@/i18n/locale";
 
 const HabitsPage = () => {
   const t = useT();
-  const { locale } = useLocale();
   const habits = useQuery(habitsQuery());
   const createHabit = useCreateHabit();
 
-  const [name, setName] = useState("");
-  const [frequency, setFrequency] = useState<"daily" | "weekly">("daily");
-  const [weekdays, setWeekdays] = useState<number[]>([0]);
-  const [color, setColor] = useState("#6366f1");
-  const [error, setError] = useState<string | null>(null);
-
-  const dayNames = weekdayNames(locale);
-
-  const toggleWeekday = (index: number) => {
-    setWeekdays((prev) =>
-      prev.includes(index) ? prev.filter((d) => d !== index) : [...prev, index].sort(),
-    );
-  };
-
-  const create = async () => {
-    if (name.trim() === "") {
-      return;
-    }
-    if (frequency === "weekly" && weekdays.length === 0) {
-      return;
-    }
-    setError(null);
-    try {
-      await createHabit.mutateAsync({
-        name: name.trim(),
-        rrule: buildRrule(
-          frequency === "daily" ? { frequency } : { frequency, weekdays },
-        ),
-        color,
-      });
-      setName("");
-    } catch (cause) {
-      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
-    }
-  };
+  const [formOpen, setFormOpen] = useState(false);
 
   return (
     <div className="flex flex-col gap-6">
-      <h1 className="text-2xl font-semibold">{t("habits.title")}</h1>
-
-      <section className="flex flex-col gap-3 rounded-lg border border-gray-200 bg-white p-4 dark:border-gray-700 dark:bg-gray-900">
-        <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t("habits.new")}</h2>
-        {error !== null && <ErrorNote message={error} />}
-        <div className="flex flex-wrap items-end gap-3">
-          <Field label={t("habits.name")}>
-            <input
-              className={`${inputClass} w-64`}
-              placeholder={t("habits.namePlaceholder")}
-              value={name}
-              onChange={(event) => setName(event.target.value)}
-              onKeyDown={(event) => {
-                if (event.key === "Enter") {
-                  void create();
-                }
-              }}
-            />
-          </Field>
-          <Field label={t("habits.schedule")}>
-            <select
-              className={inputClass}
-              value={frequency}
-              onChange={(event) => setFrequency(event.target.value as "daily" | "weekly")}
-            >
-              <option value="daily">{t("habits.daily")}</option>
-              <option value="weekly">{t("habits.weekly")}</option>
-            </select>
-          </Field>
-          <Field label={t("categories.color")}>
-            <input
-              type="color"
-              className="h-9 w-14 cursor-pointer rounded border border-gray-300 dark:border-gray-600"
-              value={color}
-              onChange={(event) => setColor(event.target.value)}
-            />
-          </Field>
-          <button type="button" className={buttonClass} onClick={() => void create()}>
-            {t("common.create")}
-          </button>
-        </div>
-        {frequency === "weekly" && (
-          <div className="flex flex-wrap items-center gap-1">
-            <span className="mr-1 text-xs text-gray-400">{t("habits.onWeekdays")}</span>
-            {dayNames.map((dayName, index) => (
-              <button
-                key={dayName}
-                type="button"
-                onClick={() => toggleWeekday(index)}
-                aria-pressed={weekdays.includes(index)}
-                className={`rounded-md border px-2 py-1 text-xs ${
-                  weekdays.includes(index)
-                    ? "border-indigo-500 bg-indigo-50 text-indigo-700 dark:bg-indigo-950 dark:text-indigo-300"
-                    : "border-gray-300 text-gray-500 dark:border-gray-600 dark:text-gray-400"
-                }`}
-              >
-                {dayName}
-              </button>
-            ))}
-          </div>
-        )}
-      </section>
+      <div className="flex items-center justify-between gap-3">
+        <h1 className="text-2xl font-semibold">{t("habits.title")}</h1>
+        <button type="button" className={buttonClass} onClick={() => setFormOpen(true)}>
+          {t("habits.new")}
+        </button>
+      </div>
 
       {habits.isError && <ErrorNote message={t("errors.loadFailed")} onRetry={() => void habits.refetch()} />}
       {habits.isPending && <p className="text-sm text-gray-400">{t("common.loading")}</p>}
@@ -132,6 +40,21 @@ const HabitsPage = () => {
           <HabitCard key={habit.id} habit={habit} />
         ))}
       </div>
+
+      {formOpen && (
+        <HabitForm
+          onClose={() => setFormOpen(false)}
+          onSubmit={async (values) => {
+            await createHabit.mutateAsync({
+              name: values.name,
+              description: values.description,
+              color: values.color,
+              // Create mode always builds a rule from the preset fields.
+              rrule: values.rrule ?? "",
+            });
+          }}
+        />
+      )}
     </div>
   );
 };

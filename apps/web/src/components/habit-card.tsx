@@ -1,6 +1,7 @@
-/** A habit card: streak, 30-day rate, 14-day history, today's check-in. */
+/** A habit card: streak, 30-day rate, 14-day history, today's check-in, edit/archive/delete. */
 
 import { useQuery } from "@tanstack/react-query";
+import { useState } from "react";
 
 import {
   habitEntriesQuery,
@@ -10,6 +11,7 @@ import {
   useUpdateHabit,
 } from "@/api/queries";
 import type { HabitOut } from "@/api/queries";
+import { HabitForm } from "@/components/habit-form";
 import { ErrorNote, secondaryButtonClass } from "@/components/ui";
 import { useT } from "@/i18n/locale";
 import { localDay, todayKey } from "@/lib/dates";
@@ -23,6 +25,8 @@ export const HabitCard = ({ habit }: { habit: HabitOut }) => {
   const checkIn = useCheckInHabit();
   const updateHabit = useUpdateHabit();
   const deleteHabit = useDeleteHabit();
+
+  const [editOpen, setEditOpen] = useState(false);
 
   const today = todayKey();
   const entryByDay = new Map((entries.data ?? []).map((entry) => [entry.entry_date, entry]));
@@ -51,6 +55,13 @@ export const HabitCard = ({ habit }: { habit: HabitOut }) => {
           <h3 className="font-medium text-gray-900 dark:text-gray-100">{habit.name}</h3>
         </div>
         <div className="flex items-center gap-2 text-xs text-gray-400">
+          <button
+            type="button"
+            className="hover:text-gray-600 dark:hover:text-gray-200"
+            onClick={() => setEditOpen(true)}
+          >
+            {t("common.edit")}
+          </button>
           <button
             type="button"
             className="hover:text-gray-600 dark:hover:text-gray-200"
@@ -126,6 +137,25 @@ export const HabitCard = ({ habit }: { habit: HabitOut }) => {
           {t("habits.done")}
         </button>
       </div>
+
+      {editOpen && (
+        <HabitForm
+          habit={habit}
+          onClose={() => setEditOpen(false)}
+          onSubmit={async (values) => {
+            await updateHabit.mutateAsync({
+              id: habit.id,
+              body: {
+                name: values.name,
+                description: values.description,
+                color: values.color,
+                // null keeps a custom rule the presets cannot parse.
+                ...(values.rrule !== null ? { rrule: values.rrule } : {}),
+              },
+            });
+          }}
+        />
+      )}
     </article>
   );
 };

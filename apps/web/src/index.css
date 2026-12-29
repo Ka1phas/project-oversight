@@ -1,5 +1,12 @@
 @import "tailwindcss";
 
+/*
+ * `dark:` follows the `.dark` class on <html> (set by the theme init script and the
+ * ThemeProvider from the `theme` cookie), not the media query, so the settings
+ * toggle can override the system appearance.
+ */
+@custom-variant dark (&:where(.dark, .dark *));
+
 @layer base {
   html,
   body {

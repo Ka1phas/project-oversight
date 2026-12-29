@@ -9,6 +9,11 @@ import { NoteList } from "./note-list";
 
 afterEach(cleanup);
 
+const originalConfirm = window.confirm;
+afterEach(() => {
+  window.confirm = originalConfirm;
+});
+
 const note = (overrides: Partial<NoteOut> = {}): NoteOut => ({
   id: "n1",
   project_id: null,
@@ -19,10 +24,14 @@ const note = (overrides: Partial<NoteOut> = {}): NoteOut => ({
   ...overrides,
 });
 
-const renderList = (notes: NoteOut[], onUpdate: (id: string, body: string) => Promise<void>) =>
+const renderList = (
+  notes: NoteOut[],
+  onUpdate: (id: string, body: string) => Promise<void>,
+  onDelete?: (id: string) => Promise<void>,
+) =>
   render(
     <LocaleProvider>
-      <NoteList notes={notes} onUpdate={onUpdate} emptyText="No notes" />
+      <NoteList notes={notes} onUpdate={onUpdate} onDelete={onDelete} emptyText="No notes" />
     </LocaleProvider>,
   );
 
@@ -85,5 +94,32 @@ describe("NoteList", () => {
   test("shows the empty text when there are no notes", () => {
     renderList([], async () => {});
     expect(screen.getByText("No notes")).toBeTruthy();
+  });
+
+  test("no delete button without an onDelete handler", () => {
+    renderList([note()], async () => {});
+    expect(screen.queryByRole("button", { name: "Delete" })).toBeNull();
+  });
+
+  test("deleting asks for confirmation and calls onDelete", async () => {
+    const onDelete = mock(async (_id: string) => {});
+    window.confirm = mock(() => true);
+    renderList([note()], async () => {}, onDelete);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+
+    await waitFor(() => expect(onDelete).toHaveBeenCalledWith("n1"));
+  });
+
+  test("cancelling the confirmation leaves the note untouched", async () => {
+    const onDelete = mock(async (_id: string) => {});
+    window.confirm = mock(() => false);
+    renderList([note()], async () => {}, onDelete);
+
+    fireEvent.click(screen.getByRole("button", { name: "Delete" }));
+    await new Promise((resolve) => setTimeout(resolve, 10));
+
+    expect(onDelete).not.toHaveBeenCalled();
+    expect(screen.getByText("Alter Text")).toBeTruthy();
   });
 });
