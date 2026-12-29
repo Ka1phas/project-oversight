@@ -13,6 +13,10 @@ export const formatDateTime = (value: string, locale: Locale): string =>
     new Date(value),
   );
 
+/** An ISO timestamp → a localized time, e.g. "09:00" / "09:00". */
+export const formatTime = (value: string, locale: Locale): string =>
+  new Intl.DateTimeFormat(intlLocale(locale), { timeStyle: "short" }).format(new Date(value));
+
 /** A date input's value for an ISO date string ("2026-01-15" stays "2026-01-15"). */
 export const toDateInput = (value: string | null | undefined): string =>
   value === null || value === undefined ? "" : value.slice(0, 10);

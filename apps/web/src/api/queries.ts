@@ -32,6 +32,7 @@ import {
   getProject,
   getRecurrenceRule,
   getTask,
+  getToday,
   listCategories,
   listHabitEntries,
   listHabits,
@@ -70,12 +71,14 @@ export type {
   CategoryOut,
   EntryOut as HabitEntryOut,
   HabitOut,
+  HabitTodayOut,
   LinkOut,
   NoteOut,
   ProjectOut,
   RecurrenceRuleOut,
   StatsOut as HabitStats,
   TaskOut,
+  TodayOut,
   UserOut,
 } from "./generated/types.gen";
 
@@ -108,6 +111,7 @@ export const keys = {
   links: ["links"] as const,
   calendar: ["calendar"] as const,
   habits: ["habits"] as const,
+  today: ["today"] as const,
 };
 
 export const meQuery = queryOptions({
@@ -372,6 +376,13 @@ export const recurrenceRuleQuery = (ruleId: string) =>
   queryOptions({
     queryKey: ["recurrence-rules", ruleId],
     queryFn: () => unwrap(getRecurrenceRule({ path: { rule_id: ruleId }, throwOnError: true })),
+  });
+
+/** The aggregated today view; `date` is the client's local today, `utcOffset` its JS getTimezoneOffset(). */
+export const todayQuery = (date: string, utcOffset: number) =>
+  queryOptions({
+    queryKey: [...keys.today, date],
+    queryFn: () => unwrap(getToday({ query: { date, utc_offset: utcOffset }, throwOnError: true })),
   });
 
 export const useCreateHabit = () => {

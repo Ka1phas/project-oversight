@@ -11,7 +11,7 @@ from datetime import date, datetime, time, timedelta, timezone
 from uuid import UUID
 
 from dateutil.rrule import rrulestr
-from sqlalchemy import func, update
+from sqlalchemy import and_, func, or_, update
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
@@ -265,3 +265,47 @@ async def complete_task(
                     after = utcnow()
                 spawned = await _spawn_instance(session, owner_id, template, rule, after)
     return task, spawned
+
+
+async def list_today(
+    session: AsyncSession, owner_id: UUID, on_date: date, utc_offset_minutes: int
+) -> dict[str, Sequence[Task]]:
+    """Open, non-template tasks for the "today" view, partitioned per category.
+
+    ``utc_offset_minutes`` is the client's JS ``getTimezoneOffset()`` (minutes
+    west of UTC, e.g. -60 for Berlin winter), so "today" is the user's local
+    day, not the server's. Each task appears in at most one group, in the order
+    overdue → scheduled today → due today.
+    """
+    tz = timezone(timedelta(minutes=-utc_offset_minutes))
+    local_start = datetime.combine(on_date, time.min, tzinfo=tz)
+    # Generous UTC window around the local day so the SQL prefilter never drops
+    # a task whose local day is on_date; the exact check happens in Python.
+    window_start = local_start.astimezone(timezone.utc) - timedelta(days=1)
+    window_end = (local_start + timedelta(days=1)).astimezone(timezone.utc) + timedelta(days=1)
+    stmt = (
+        select(Task)
+        .where(
+            Task.owner_id == owner_id,
+            Task.recurrence_rule_id.is_(None),
+            Task.status != "done",
+            or_(
+                Task.due_date <= on_date,
+                and_(Task.scheduled_at >= window_start, Task.scheduled_at <= window_end),
+            ),
+        )
+        .order_by(Task.due_date, Task.scheduled_at, Task.created_at)
+    )
+    rows = (await session.execute(stmt)).scalars().all()
+
+    overdue: list[Task] = []
+    scheduled_today: list[Task] = []
+    due_today: list[Task] = []
+    for task in rows:
+        if task.due_date is not None and task.due_date < on_date:
+            overdue.append(task)
+        elif task.scheduled_at is not None and task.scheduled_at.astimezone(tz).date() == on_date:
+            scheduled_today.append(task)
+        elif task.due_date == on_date:
+            due_today.append(task)
+    return {"overdue": overdue, "scheduled_today": scheduled_today, "due_today": due_today}

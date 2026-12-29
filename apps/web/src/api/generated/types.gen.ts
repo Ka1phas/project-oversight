@@ -217,6 +217,14 @@ export type HabitPatch = {
 };
 
 /**
+ * HabitTodayOut
+ */
+export type HabitTodayOut = {
+    entry: EntryOut | null;
+    habit: HabitOut;
+};
+
+/**
  * HealthResponse
  */
 export type HealthResponse = {
@@ -737,6 +745,32 @@ export type TaskPosition = {
      * Status
      */
     status: 'backlog' | 'todo' | 'in_progress' | 'on_hold' | 'done';
+};
+
+/**
+ * TodayOut
+ */
+export type TodayOut = {
+    /**
+     * Date
+     */
+    date: string;
+    /**
+     * Due Today
+     */
+    due_today: Array<TaskOut>;
+    /**
+     * Habits
+     */
+    habits: Array<HabitTodayOut>;
+    /**
+     * Overdue
+     */
+    overdue: Array<TaskOut>;
+    /**
+     * Scheduled Today
+     */
+    scheduled_today: Array<TaskOut>;
 };
 
 /**
@@ -2134,3 +2168,37 @@ export type SetTaskRecurrenceResponses = {
 };
 
 export type SetTaskRecurrenceResponse = SetTaskRecurrenceResponses[keyof SetTaskRecurrenceResponses];
+
+export type GetTodayData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Date
+         */
+        date: string;
+        /**
+         * Utc Offset
+         */
+        utc_offset?: number;
+    };
+    url: '/api/today';
+};
+
+export type GetTodayErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetTodayError = GetTodayErrors[keyof GetTodayErrors];
+
+export type GetTodayResponses = {
+    /**
+     * Successful Response
+     */
+    200: TodayOut;
+};
+
+export type GetTodayResponse = GetTodayResponses[keyof GetTodayResponses];

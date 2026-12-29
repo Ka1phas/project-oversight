@@ -207,6 +207,17 @@ Implementation notes (deviations and simplifications vs. the original sketch):
 - **Habit UI** covers create, check-in, stats, 14-day history, archive, delete;
   editing a habit's name/schedule in the UI is not built yet.
 
+### Today view (added after phase 2)
+`GET /api/today?date=<local today>&utc_offset=<JS getTimezoneOffset()>` aggregates
+the day: open non-template tasks partitioned into `overdue` (due before today),
+`scheduled_today` (scheduled_at on the user's local day) and `due_today` (due_date
+== today) — each task in at most one group, in that priority order — plus active
+habits whose rule occurs on the date, each with that day's check-in entry. The
+client sends its local date and UTC offset so "today" is the user's day, not the
+server's. Habit rules are evaluated with dtstart = the habit's creation day
+(habits have no explicit start column; irrelevant for the interval-1 presets the
+UI builds). Rendered at `/today`, first nav item.
+
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
 |---|---|
@@ -229,6 +240,7 @@ generated client; optimistic updates for task moves and check-ins.
 | Route | Screen | Key components |
 |---|---|---|
 | `/` | redirects to `/projects` (uses the scaffold's `landingPath` convention) | — |
+| `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in | section lists, compact habit rows with done/skipped buttons, click → task detail |
 | `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
 | `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, recurrence section, notes thread, links), `NoteComposer`, `LinkList` |
 | `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), series-template toggle, sortable table, inline status change |

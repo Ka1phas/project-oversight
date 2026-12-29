@@ -10,6 +10,7 @@ export const en = {
   "app.name": "Oversight",
 
   "nav.projects": "Projects",
+  "nav.today": "Today",
   "nav.tasks": "Tasks",
   "nav.calendar": "Calendar",
   "nav.habits": "Habits",
@@ -110,6 +111,14 @@ export const en = {
   "recurrence.showSeries": "Show series templates",
   "recurrence.hideSeries": "Hide series templates",
   "recurrence.instanceCreated": "First instance created for",
+
+  "today.title": "Today",
+  "today.overdue": "Overdue",
+  "today.scheduled": "Scheduled today",
+  "today.dueToday": "Due today",
+  "today.habits": "Habits today",
+  "today.empty": "Nothing is due today.",
+  "today.emptyHint": "Enjoy the free day or plan something new.",
   "tasks.standalone": "Standalone",
   "tasks.deleteHint": "Its notes and links are kept.",
 
@@ -157,6 +166,7 @@ export const de: Record<MessageKey, string> = {
   "app.name": "Oversight",
 
   "nav.projects": "Projekte",
+  "nav.today": "Heute",
   "nav.tasks": "Aufgaben",
   "nav.calendar": "Kalender",
   "nav.habits": "Gewohnheiten",
@@ -257,6 +267,14 @@ export const de: Record<MessageKey, string> = {
   "recurrence.showSeries": "Serien-Vorlagen anzeigen",
   "recurrence.hideSeries": "Serien-Vorlagen ausblenden",
   "recurrence.instanceCreated": "Erste Instanz erstellt für",
+
+  "today.title": "Heute",
+  "today.overdue": "Überfällig",
+  "today.scheduled": "Heute geplant",
+  "today.dueToday": "Heute fällig",
+  "today.habits": "Gewohnheiten heute",
+  "today.empty": "Heute ist nichts fällig.",
+  "today.emptyHint": "Genieße den freien Tag oder plane etwas Neues.",
   "tasks.standalone": "Eigenständig",
   "tasks.deleteHint": "Notizen und Links bleiben erhalten.",
 

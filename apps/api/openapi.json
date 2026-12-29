@@ -399,6 +399,29 @@
         "title": "HabitPatch",
         "type": "object"
       },
+      "HabitTodayOut": {
+        "properties": {
+          "entry": {
+            "anyOf": [
+              {
+                "$ref": "#/components/schemas/EntryOut"
+              },
+              {
+                "type": "null"
+              }
+            ]
+          },
+          "habit": {
+            "$ref": "#/components/schemas/HabitOut"
+          }
+        },
+        "required": [
+          "habit",
+          "entry"
+        ],
+        "title": "HabitTodayOut",
+        "type": "object"
+      },
       "HealthResponse": {
         "properties": {
           "deployment": {
@@ -1572,6 +1595,52 @@
           "position"
         ],
         "title": "TaskPosition",
+        "type": "object"
+      },
+      "TodayOut": {
+        "properties": {
+          "date": {
+            "format": "date",
+            "title": "Date",
+            "type": "string"
+          },
+          "due_today": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Due Today",
+            "type": "array"
+          },
+          "habits": {
+            "items": {
+              "$ref": "#/components/schemas/HabitTodayOut"
+            },
+            "title": "Habits",
+            "type": "array"
+          },
+          "overdue": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Overdue",
+            "type": "array"
+          },
+          "scheduled_today": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Scheduled Today",
+            "type": "array"
+          }
+        },
+        "required": [
+          "date",
+          "overdue",
+          "scheduled_today",
+          "due_today",
+          "habits"
+        ],
+        "title": "TodayOut",
         "type": "object"
       },
       "UserOut": {
@@ -3849,6 +3918,59 @@
         "summary": "Make a task a repeating series",
         "tags": [
           "tasks"
+        ]
+      }
+    },
+    "/api/today": {
+      "get": {
+        "operationId": "get_today",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "date",
+            "required": true,
+            "schema": {
+              "format": "date",
+              "title": "Date",
+              "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "utc_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Utc Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TodayOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Open tasks and due habits for the user's today",
+        "tags": [
+          "today"
         ]
       }
     }
