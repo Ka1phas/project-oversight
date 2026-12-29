@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectResponses, GetTaskData, GetTaskErrors, GetTaskResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
+import type { CheckInHabitData, CheckInHabitErrors, CheckInHabitResponses, ClearTaskRecurrenceData, ClearTaskRecurrenceErrors, ClearTaskRecurrenceResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateHabitData, CreateHabitErrors, CreateHabitResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteHabitData, DeleteHabitEntryData, DeleteHabitEntryErrors, DeleteHabitEntryResponses, DeleteHabitErrors, DeleteHabitResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetHabitData, GetHabitErrors, GetHabitResponses, GetHabitStatsData, GetHabitStatsErrors, GetHabitStatsResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectResponses, GetRecurrenceRuleData, GetRecurrenceRuleErrors, GetRecurrenceRuleResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTodayData, GetTodayErrors, GetTodayResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListHabitEntriesData, ListHabitEntriesErrors, ListHabitEntriesResponses, ListHabitsData, ListHabitsErrors, ListHabitsResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, SetTaskRecurrenceData, SetTaskRecurrenceErrors, SetTaskRecurrenceResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateHabitData, UpdateHabitErrors, UpdateHabitResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -61,6 +61,72 @@ export const updateCategory = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Delete a check-in
+ */
+export const deleteHabitEntry = <ThrowOnError extends boolean = false>(options: Options<DeleteHabitEntryData, ThrowOnError>): RequestResult<DeleteHabitEntryResponses, DeleteHabitEntryErrors, ThrowOnError> => (options.client ?? client).delete<DeleteHabitEntryResponses, DeleteHabitEntryErrors, ThrowOnError>({ url: '/api/habit-entries/{entry_id}', ...options });
+
+/**
+ * List habits
+ */
+export const listHabits = <ThrowOnError extends boolean = false>(options?: Options<ListHabitsData, ThrowOnError>): RequestResult<ListHabitsResponses, ListHabitsErrors, ThrowOnError> => (options?.client ?? client).get<ListHabitsResponses, ListHabitsErrors, ThrowOnError>({ url: '/api/habits', ...options });
+
+/**
+ * Create a habit
+ */
+export const createHabit = <ThrowOnError extends boolean = false>(options: Options<CreateHabitData, ThrowOnError>): RequestResult<CreateHabitResponses, CreateHabitErrors, ThrowOnError> => (options.client ?? client).post<CreateHabitResponses, CreateHabitErrors, ThrowOnError>({
+    url: '/api/habits',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Delete a habit and its entries
+ */
+export const deleteHabit = <ThrowOnError extends boolean = false>(options: Options<DeleteHabitData, ThrowOnError>): RequestResult<DeleteHabitResponses, DeleteHabitErrors, ThrowOnError> => (options.client ?? client).delete<DeleteHabitResponses, DeleteHabitErrors, ThrowOnError>({ url: '/api/habits/{habit_id}', ...options });
+
+/**
+ * Get one habit
+ */
+export const getHabit = <ThrowOnError extends boolean = false>(options: Options<GetHabitData, ThrowOnError>): RequestResult<GetHabitResponses, GetHabitErrors, ThrowOnError> => (options.client ?? client).get<GetHabitResponses, GetHabitErrors, ThrowOnError>({ url: '/api/habits/{habit_id}', ...options });
+
+/**
+ * Update or archive a habit
+ */
+export const updateHabit = <ThrowOnError extends boolean = false>(options: Options<UpdateHabitData, ThrowOnError>): RequestResult<UpdateHabitResponses, UpdateHabitErrors, ThrowOnError> => (options.client ?? client).patch<UpdateHabitResponses, UpdateHabitErrors, ThrowOnError>({
+    url: '/api/habits/{habit_id}',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * A habit's check-ins
+ */
+export const listHabitEntries = <ThrowOnError extends boolean = false>(options: Options<ListHabitEntriesData, ThrowOnError>): RequestResult<ListHabitEntriesResponses, ListHabitEntriesErrors, ThrowOnError> => (options.client ?? client).get<ListHabitEntriesResponses, ListHabitEntriesErrors, ThrowOnError>({ url: '/api/habits/{habit_id}/entries', ...options });
+
+/**
+ * Check in a day (upsert)
+ */
+export const checkInHabit = <ThrowOnError extends boolean = false>(options: Options<CheckInHabitData, ThrowOnError>): RequestResult<CheckInHabitResponses, CheckInHabitErrors, ThrowOnError> => (options.client ?? client).post<CheckInHabitResponses, CheckInHabitErrors, ThrowOnError>({
+    url: '/api/habits/{habit_id}/entries',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Streaks and completion rate
+ */
+export const getHabitStats = <ThrowOnError extends boolean = false>(options: Options<GetHabitStatsData, ThrowOnError>): RequestResult<GetHabitStatsResponses, GetHabitStatsErrors, ThrowOnError> => (options.client ?? client).get<GetHabitStatsResponses, GetHabitStatsErrors, ThrowOnError>({ url: '/api/habits/{habit_id}/stats', ...options });
 
 /**
  * Report dependency status; always answers 200
@@ -188,6 +254,11 @@ export const createProjectNote = <ThrowOnError extends boolean = false>(options:
 });
 
 /**
+ * Get a series rule
+ */
+export const getRecurrenceRule = <ThrowOnError extends boolean = false>(options: Options<GetRecurrenceRuleData, ThrowOnError>): RequestResult<GetRecurrenceRuleResponses, GetRecurrenceRuleErrors, ThrowOnError> => (options.client ?? client).get<GetRecurrenceRuleResponses, GetRecurrenceRuleErrors, ThrowOnError>({ url: '/api/recurrence-rules/{rule_id}', ...options });
+
+/**
  * List tasks with filters
  */
 export const listTasks = <ThrowOnError extends boolean = false>(options?: Options<ListTasksData, ThrowOnError>): RequestResult<ListTasksResponses, ListTasksErrors, ThrowOnError> => (options?.client ?? client).get<ListTasksResponses, ListTasksErrors, ThrowOnError>({ url: '/api/tasks', ...options });
@@ -227,6 +298,11 @@ export const updateTask = <ThrowOnError extends boolean = false>(options: Option
 });
 
 /**
+ * Complete a task; spawns the next series instance
+ */
+export const completeTask = <ThrowOnError extends boolean = false>(options: Options<CompleteTaskData, ThrowOnError>): RequestResult<CompleteTaskResponses, CompleteTaskErrors, ThrowOnError> => (options.client ?? client).post<CompleteTaskResponses, CompleteTaskErrors, ThrowOnError>({ url: '/api/tasks/{task_id}/complete', ...options });
+
+/**
  * A task's progress notes
  */
 export const listTaskNotes = <ThrowOnError extends boolean = false>(options: Options<ListTaskNotesData, ThrowOnError>): RequestResult<ListTaskNotesResponses, ListTaskNotesErrors, ThrowOnError> => (options.client ?? client).get<ListTaskNotesResponses, ListTaskNotesErrors, ThrowOnError>({ url: '/api/tasks/{task_id}/notes', ...options });
@@ -254,3 +330,25 @@ export const moveTask = <ThrowOnError extends boolean = false>(options: Options<
         ...options.headers
     }
 });
+
+/**
+ * Stop a series; instances become one-off tasks
+ */
+export const clearTaskRecurrence = <ThrowOnError extends boolean = false>(options: Options<ClearTaskRecurrenceData, ThrowOnError>): RequestResult<ClearTaskRecurrenceResponses, ClearTaskRecurrenceErrors, ThrowOnError> => (options.client ?? client).delete<ClearTaskRecurrenceResponses, ClearTaskRecurrenceErrors, ThrowOnError>({ url: '/api/tasks/{task_id}/recurrence', ...options });
+
+/**
+ * Make a task a repeating series
+ */
+export const setTaskRecurrence = <ThrowOnError extends boolean = false>(options: Options<SetTaskRecurrenceData, ThrowOnError>): RequestResult<SetTaskRecurrenceResponses, SetTaskRecurrenceErrors, ThrowOnError> => (options.client ?? client).put<SetTaskRecurrenceResponses, SetTaskRecurrenceErrors, ThrowOnError>({
+    url: '/api/tasks/{task_id}/recurrence',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * Open tasks and due habits for the user's today
+ */
+export const getToday = <ThrowOnError extends boolean = false>(options: Options<GetTodayData, ThrowOnError>): RequestResult<GetTodayResponses, GetTodayErrors, ThrowOnError> => (options.client ?? client).get<GetTodayResponses, GetTodayErrors, ThrowOnError>({ url: '/api/today', ...options });

@@ -13,7 +13,7 @@ import {
 } from "@/api/queries";
 import type { TaskPriority, TaskStatus } from "@/api/queries";
 import { TaskDetail } from "@/components/task-detail";
-import { ErrorNote, buttonClass, inputClass } from "@/components/ui";
+import { ErrorNote, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
 import { formatDate } from "@/lib/dates";
 
@@ -23,15 +23,22 @@ const TasksPage = () => {
 
   const [filterProject, setFilterProject] = useState("");
   const [filterStatus, setFilterStatus] = useState("");
+  const [showSeries, setShowSeries] = useState(false);
   const [openTaskId, setOpenTaskId] = useState<string | null>(null);
 
   const filters = {
     projectId: filterProject === "" ? undefined : filterProject,
     status: filterStatus === "" ? undefined : (filterStatus as TaskStatus),
+    includeTemplates: showSeries,
   };
   const tasks = useQuery(tasksQuery(filters));
   const projects = useQuery(projectsQuery());
   const createTask = useCreateTask();
+
+  // Series view: only templates; normal view: the API already hides them.
+  const visibleTasks = showSeries
+    ? (tasks.data ?? []).filter((task) => task.recurrence_rule_id !== null)
+    : (tasks.data ?? []);
 
   const [newTitle, setNewTitle] = useState("");
   const [newProject, setNewProject] = useState("");
@@ -120,15 +127,23 @@ const TasksPage = () => {
             </option>
           ))}
         </select>
+        <button
+          type="button"
+          className={secondaryButtonClass}
+          onClick={() => setShowSeries((prev) => !prev)}
+          aria-pressed={showSeries}
+        >
+          {showSeries ? t("recurrence.hideSeries") : t("recurrence.showSeries")}
+        </button>
       </div>
 
       {error !== null && <ErrorNote message={error} />}
       {tasks.isError && <ErrorNote message={t("errors.loadFailed")} onRetry={() => void tasks.refetch()} />}
       {tasks.isPending && <p className="text-sm text-gray-400">{t("common.loading")}</p>}
-      {tasks.data?.length === 0 && <p className="text-sm text-gray-400">{t("tasks.empty")}</p>}
+      {visibleTasks.length === 0 && !tasks.isPending && <p className="text-sm text-gray-400">{t("tasks.empty")}</p>}
 
       <ul className="flex flex-col gap-2">
-        {tasks.data?.map((task) => (
+        {visibleTasks.map((task) => (
           <li key={task.id}>
             <button
               type="button"
@@ -150,6 +165,11 @@ const TasksPage = () => {
                 {task.title}
               </span>
               <span className="hidden text-xs text-gray-400 sm:inline">{projectName(task.project_id)}</span>
+              {task.recurrence_rule_id !== null && (
+                <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs text-purple-700 dark:bg-purple-950 dark:text-purple-300">
+                  {t("recurrence.series")}
+                </span>
+              )}
               <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
                 {t(`taskStatus.${task.status}`)}
               </span>

@@ -32,7 +32,7 @@ const CalendarPage = () => {
   const lastWeek = weeks[weeks.length - 1] ?? [];
   const to = lastWeek[lastWeek.length - 1] ?? from;
 
-  const tasks = useQuery(calendarQuery(from, to));
+  const tasks = useQuery(calendarQuery(from, to, new Date().getTimezoneOffset()));
   const projects = useQuery(projectsQuery());
 
   // Map day key → tasks touching it (scheduled moment or due date).

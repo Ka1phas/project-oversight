@@ -9,9 +9,11 @@ import { LocaleSwitcher } from "@/components/locale-switcher";
 import { LocaleProvider, useT } from "@/i18n/locale";
 
 const navItems = [
+  { to: "/today", key: "nav.today" },
   { to: "/projects", key: "nav.projects" },
   { to: "/tasks", key: "nav.tasks" },
   { to: "/calendar", key: "nav.calendar" },
+  { to: "/habits", key: "nav.habits" },
   { to: "/settings", key: "nav.settings" },
 ] as const;
 

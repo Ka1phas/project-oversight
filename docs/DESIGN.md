@@ -40,14 +40,14 @@ A single place to:
 
 ## 3. Phases
 
-| Phase | Scope | Depends on |
-|---|---|---|
-| **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — |
-| **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 |
-| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) |
-| **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 |
+| Phase | Scope | Depends on | Status |
+|---|---|---|---|
+| **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
+| **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
+| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | next |
+| **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
-Phase 1 is the current build target. Everything below marks its phase where relevant.
+Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
 
 ---
 
@@ -175,14 +175,58 @@ messages (see §7).
 | `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
 | `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
 
-### Phase 2
+### Phase 2 (implemented)
 | Endpoint | Purpose |
 |---|---|
-| `POST /api/tasks/{id}/complete` | complete + spawn next recurrence instance |
-| `GET/POST /api/recurrence-rules`, `PATCH/DELETE /api/recurrence-rules/{id}` | rule CRUD |
-| `GET/POST /api/habits`, `GET/PATCH/DELETE /api/habits/{id}` | habit CRUD |
-| `GET/POST /api/habits/{id}/entries`, `DELETE /api/habit-entries/{id}` | check-ins |
-| `GET /api/habits/{id}/stats` | streaks, completion rate |
+| `PUT /api/tasks/{id}/recurrence` | attach/replace a rule (body: `rrule`, `start_date`, `end_date?`, `count?`); parks the task as template in `backlog` and spawns the first instance if the series has none |
+| `DELETE /api/tasks/{id}/recurrence` | stop the series; existing instances become one-off tasks |
+| `GET /api/recurrence-rules/{id}` | read a rule (display/re-edit in the task detail) |
+| `POST /api/tasks/{id}/complete` | complete + spawn next instance; returns `{task, spawned}` |
+| `GET /api/tasks?include_templates=true` | list including series templates (default hides them) |
+| `GET/POST /api/habits`, `GET/PATCH/DELETE /api/habits/{id}` | habit CRUD; PATCH `archived` archives |
+| `GET/POST /api/habits/{id}/entries` | list check-ins / upsert a day (`entry_date`, `status` done\|skipped, `note?`) |
+| `DELETE /api/habit-entries/{id}` | delete a check-in |
+| `GET /api/habits/{id}/stats` | `current_streak`, `longest_streak`, `done_last_30_days`, `completion_rate_30d`, `total_entries` |
+
+Implementation notes (deviations and simplifications vs. the original sketch):
+
+- **Spawn is centralized server-side**: any transition of a task to `done` — the
+  status select, a kanban drop into the done column, or `POST .../complete` —
+  spawns the next instance. New instances start in `todo` with the occurrence in
+  `scheduled_at`, copied from the template.
+- **Rule management lives on the task** (`PUT/DELETE .../recurrence`) instead of
+  standalone rule CRUD; `GET /api/recurrence-rules/{id}` exists for display.
+- **The UI edits presets, not free-form RFC 5545**: daily, weekly on chosen
+  weekdays, monthly on a day of month (`src/lib/recurrence.ts` builds and parses
+  the rule strings). Hand-written rules still work via the API.
+- **Streak definitions** (in `db/accessors/habit_entries.py`): current streak =
+  consecutive `done` days counted back from today (or yesterday when today is
+  open); longest streak = longest run of consecutive `done` days; completion
+  rate = `done` entries in the last 30 days / 30. A `skipped` or missing day
+  breaks a streak. Check-in is an upsert per habit and day.
+- **Habit UI** covers create, check-in, stats, 14-day history, archive, delete;
+  editing a habit's name/schedule in the UI is not built yet.
+
+### Today view (added after phase 2)
+`GET /api/today?date=<local today>&utc_offset=<JS getTimezoneOffset()>` aggregates
+the day: open non-template tasks partitioned into `overdue` (due before today),
+`scheduled_today` (scheduled_at on the user's local day) and `due_today` (due_date
+== today) — each task in at most one group, in that priority order — plus active
+habits whose rule occurs on the date, each with that day's check-in entry. The
+client sends its local date and UTC offset so "today" is the user's day, not the
+server's. Habit rules are evaluated with dtstart = the habit's creation day
+(habits have no explicit start column; irrelevant for the interval-1 presets the
+UI builds). Rendered at `/today`, first nav item, and the landing page (`/`
+redirects there; `/projects` opted out via `staticData: { landing: false }`).
+
+### Time-optional plannings (added with the today view)
+`tasks.scheduled_all_day` (bool, default false) marks plannings without a time.
+The client stores all-day plannings as the user's **local midnight** and sends
+the flag; the today view and the calendar (`GET /api/calendar` also takes
+`utc_offset`) compare local days, so all-day and timed plannings land on the
+correct day in any timezone. The task detail edits date + optional time
+(`src/lib/dates.ts` `combineScheduled`/`splitScheduled`); the today view shows
+"all-day" instead of a time. Series instances inherit the template's flag.
 
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
@@ -205,12 +249,13 @@ generated client; optimistic updates for task moves and check-ins.
 
 | Route | Screen | Key components |
 |---|---|---|
-| `/` | redirects to `/projects` (uses the scaffold's `landingPath` convention) | — |
+| `/` | redirects to `/today` (the today view claims the landing page) | — |
+| `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in | section lists, compact habit rows with done/skipped buttons, click → task detail |
 | `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
-| `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, notes thread, links, recurrence), `NoteComposer`, `LinkList` |
-| `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), sortable table, inline status change |
+| `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, recurrence section, notes thread, links), `NoteComposer`, `LinkList` |
+| `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), series-template toggle, sortable table, inline status change |
 | `/calendar` | month calendar of scheduled/due tasks | `CalendarGrid`, day cell with task chips, click → task detail |
-| `/habits` (phase 2) | habit list + today check-in | `HabitCard` with streak flame, check-in button, `HabitHistory` |
+| `/habits` | habit list + today check-in | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, create form with schedule preset |
 | `/settings` | language switch (en/de); phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, `CalendarConnectionForm` |
 
 Drag-and-drop: on drop, compute the new fractional `position` between neighbors and

@@ -24,9 +24,10 @@ import {
 import type { TaskPriority, TaskStatus } from "@/api/queries";
 import { CategoryBadge } from "@/components/category-badge";
 import { NoteList } from "@/components/note-list";
+import { RecurrenceSection } from "@/components/recurrence-section";
 import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
-import { formatDate, fromDateInput, fromDatetimeLocalInput, toDateInput, toDatetimeLocalInput } from "@/lib/dates";
+import { combineScheduled, formatDate, fromDateInput, splitScheduled, toDateInput } from "@/lib/dates";
 
 export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () => void }) => {
   const t = useT();
@@ -53,7 +54,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const [projectId, setProjectId] = useState("");
   const [categoryId, setCategoryId] = useState("");
   const [dueDate, setDueDate] = useState("");
-  const [scheduledAt, setScheduledAt] = useState("");
+  const [scheduledDate, setScheduledDate] = useState("");
+  const [scheduledTime, setScheduledTime] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
@@ -73,7 +75,9 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
     setProjectId(data.project_id ?? "");
     setCategoryId(data.category_id ?? "");
     setDueDate(toDateInput(data.due_date));
-    setScheduledAt(toDatetimeLocalInput(data.scheduled_at));
+    const scheduled = splitScheduled(data.scheduled_at, data.scheduled_all_day);
+    setScheduledDate(scheduled.date);
+    setScheduledTime(scheduled.time);
   }, [task.data]);
 
   if (task.isPending) {
@@ -97,6 +101,12 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
 
   const save = async () => {
     setError(null);
+    // An empty date clears the planning; otherwise date + optional time combine
+    // (no time = all-day planning at local midnight).
+    const scheduled =
+      scheduledDate === ""
+        ? { scheduled_at: null, scheduled_all_day: false }
+        : combineScheduled(scheduledDate, scheduledTime);
     try {
       await updateTask.mutateAsync({
         id: taskId,
@@ -109,7 +119,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
           project_id: projectId === "" ? null : projectId,
           category_id: categoryId === "" ? null : categoryId,
           due_date: fromDateInput(dueDate),
-          scheduled_at: fromDatetimeLocalInput(scheduledAt),
+          scheduled_at: scheduled.scheduled_at,
+          scheduled_all_day: scheduled.scheduled_all_day,
         },
       });
       onClose();
@@ -206,12 +217,22 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
             <input type="date" className={inputClass} value={dueDate} onChange={(e) => setDueDate(e.target.value)} />
           </Field>
           <Field label={t("tasks.scheduledAt")}>
-            <input
-              type="datetime-local"
-              className={inputClass}
-              value={scheduledAt}
-              onChange={(e) => setScheduledAt(e.target.value)}
-            />
+            <div className="flex gap-2">
+              <input
+                type="date"
+                className={inputClass}
+                value={scheduledDate}
+                onChange={(e) => setScheduledDate(e.target.value)}
+              />
+              <input
+                type="time"
+                className={inputClass}
+                value={scheduledTime}
+                onChange={(e) => setScheduledTime(e.target.value)}
+                aria-label={t("tasks.timeOptional")}
+                title={t("tasks.timeOptional")}
+              />
+            </div>
           </Field>
         </div>
 
@@ -232,6 +253,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
             onChange={(e) => setInstructions(e.target.value)}
           />
         </Field>
+
+        <RecurrenceSection task={data} onSeriesChanged={onClose} />
 
         <section>
           <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h3>

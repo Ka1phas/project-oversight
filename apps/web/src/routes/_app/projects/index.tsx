@@ -88,5 +88,6 @@ const formatUpdated = (iso: string, locale: "en" | "de"): string =>
 
 export const Route = createFileRoute("/_app/projects/")({
   component: ProjectsPage,
-  staticData: { landing: true },
+  // /today claims the landing page; projects stays reachable via the nav.
+  staticData: { landing: false },
 });
