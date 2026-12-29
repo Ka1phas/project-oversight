@@ -33,6 +33,12 @@ from ._crypto import credential_key, decrypt_secret
 
 PRODID = "-//Oversight//Oversight 1.0//EN"
 
+# iCloud refuses PUTs of events without DTEND (404/403 — probed by the caldav
+# library's compatibility hints), so every event gets an end: timed plannings
+# default to one hour, all-day plannings run to the next day (DTEND is
+# non-inclusive per RFC 5545). The app has no duration field yet.
+DEFAULT_EVENT_DURATION = timedelta(hours=1)
+
 
 class NoConnectionError(Exception):
     """Raised when the owner has no CalDAV connection configured."""
@@ -59,10 +65,14 @@ def build_vevent(task: Task, uid: str, utc_offset_minutes: int, *, now: datetime
         # All-day plannings store the user's local midnight as a UTC instant;
         # the event day is that local day, recovered via the client's offset.
         tz = timezone(timedelta(minutes=-utc_offset_minutes))
-        day = scheduled.astimezone(tz).date().strftime("%Y%m%d")
-        dtstart = f"DTSTART;VALUE=DATE:{day}"
+        day = scheduled.astimezone(tz).date()
+        dtstart = f"DTSTART;VALUE=DATE:{day.strftime('%Y%m%d')}"
+        dtend = f"DTEND;VALUE=DATE:{(day + timedelta(days=1)).strftime('%Y%m%d')}"
     else:
-        dtstart = f"DTSTART:{scheduled.astimezone(UTC).strftime('%Y%m%dT%H%M%SZ')}"
+        start_utc = scheduled.astimezone(UTC)
+        end_utc = start_utc + DEFAULT_EVENT_DURATION
+        dtstart = f"DTSTART:{start_utc.strftime('%Y%m%dT%H%M%SZ')}"
+        dtend = f"DTEND:{end_utc.strftime('%Y%m%dT%H%M%SZ')}"
     lines = [
         "BEGIN:VCALENDAR",
         "VERSION:2.0",
@@ -71,6 +81,7 @@ def build_vevent(task: Task, uid: str, utc_offset_minutes: int, *, now: datetime
         f"UID:{uid}",
         f"DTSTAMP:{stamp}",
         dtstart,
+        dtend,
         f"SUMMARY:{escape_ical(task.title)}",
     ]
     if task.description:

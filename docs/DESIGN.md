@@ -413,6 +413,11 @@ Phase 3b implementation notes (push sync + sync button, built):
   `DESCRIPTION` = description when present, RFC 5545 escaping; lines are not
   folded (v1 simplification). Creates send `If-None-Match: *`, updates
   `If-Match: <etag>`.
+- **DTEND is mandatory**: iCloud refuses PUTs of events without `DTEND`
+  (404/403 — documented in the caldav library's iCloud compatibility hints,
+  verified live). Timed plannings therefore get a default duration of one hour
+  (`DTEND` = start + 1h); all-day plannings end on the next day (`DTEND` is
+  non-inclusive per RFC 5545). The app has no duration field yet.
 - **UI**: the sync button lives in the connected state of the settings calendar
   section (3c merged into 3b so the feature is testable end-to-end); the report
   shows created/updated/unchanged/deleted/failed plus per-task error codes.

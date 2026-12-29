@@ -25,6 +25,9 @@ def make_task(**kwargs: object) -> Task:
 def test_timed_event_uses_utc_date_time() -> None:
     ics = build_vevent(make_task(), "uid-1", 0, now=NOW).decode()
     assert "DTSTART:20260315T143000Z" in ics
+    # iCloud refuses events without DTEND (404 on PUT) — timed plannings
+    # default to a one-hour duration.
+    assert "DTEND:20260315T153000Z" in ics
     assert "DTSTAMP:20260301T120000Z" in ics
     assert "UID:uid-1" in ics
     assert "SUMMARY:Timed task" in ics
@@ -39,6 +42,8 @@ def test_all_day_event_uses_the_local_day_berlin() -> None:
     )
     ics = build_vevent(task, "uid-2", -60, now=NOW).decode()
     assert "DTSTART;VALUE=DATE:20260315" in ics
+    # All-day DTEND is non-inclusive (RFC 5545): the day after.
+    assert "DTEND;VALUE=DATE:20260316" in ics
 
 
 def test_all_day_event_uses_the_local_day_new_york() -> None:
@@ -49,6 +54,7 @@ def test_all_day_event_uses_the_local_day_new_york() -> None:
     )
     ics = build_vevent(task, "uid-3", 300, now=NOW).decode()
     assert "DTSTART;VALUE=DATE:20260315" in ics
+    assert "DTEND;VALUE=DATE:20260316" in ics
 
 
 def test_description_is_included_when_present() -> None:

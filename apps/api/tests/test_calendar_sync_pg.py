@@ -155,10 +155,12 @@ def test_push_sync_lifecycle(scratch_url: str, monkeypatch: pytest.MonkeyPatch) 
                     f"{CALENDAR_URL}{allday_row.calendar_event_uid}.ics"
                 ]["ics"].decode()
                 assert "DTSTART;VALUE=DATE:20260315" in allday_ics
+                assert "DTEND;VALUE=DATE:20260316" in allday_ics
                 timed_ics = fake.events[
                     f"{CALENDAR_URL}{timed_row.calendar_event_uid}.ics"
                 ]["ics"].decode()
                 assert "DTSTART:20260315T143000Z" in timed_ics
+                assert "DTEND:20260315T153000Z" in timed_ics
                 # Series template + instance and the done task were not synced.
                 assert (await row(template["id"])).calendar_event_uid is None
                 assert (await row(done["id"])).calendar_event_uid is None
