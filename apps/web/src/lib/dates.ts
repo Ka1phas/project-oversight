@@ -21,6 +21,31 @@ export const formatTime = (value: string, locale: Locale): string =>
 export const toDateInput = (value: string | null | undefined): string =>
   value === null || value === undefined ? "" : value.slice(0, 10);
 
+/**
+ * Combine a date input and an optional time input into the API payload.
+ * Without a time the planning is all-day: the instant stored is the user's
+ * LOCAL midnight of that day (date-time strings without a zone parse as local
+ * time in JS), and the flag tells the API/display that no time was meant.
+ */
+export const combineScheduled = (date: string, time: string): { scheduled_at: string; scheduled_all_day: boolean } => {
+  const local = time === "" ? `${date}T00:00:00` : `${date}T${time}:00`;
+  return { scheduled_at: new Date(local).toISOString(), scheduled_all_day: time === "" };
+};
+
+/** The inverse of combineScheduled for the edit form: local day, and the local
+ *  time unless the planning is all-day. */
+export const splitScheduled = (iso: string | null, allDay: boolean): { date: string; time: string } => {
+  if (iso === null || iso === "") {
+    return { date: "", time: "" };
+  }
+  if (allDay) {
+    return { date: localDay(iso), time: "" };
+  }
+  const date = new Date(iso);
+  const pad = (n: number) => String(n).padStart(2, "0");
+  return { date: localDay(iso), time: `${pad(date.getHours())}:${pad(date.getMinutes())}` };
+};
+
 /** A datetime-local input's value for an ISO timestamp, in the browser's timezone. */
 export const toDatetimeLocalInput = (value: string | null | undefined): string => {
   if (value === null || value === undefined || value === "") {

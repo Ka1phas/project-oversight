@@ -191,10 +191,11 @@ export const linksQuery = (filters?: { projectId?: string; taskId?: string }) =>
       ),
   });
 
-export const calendarQuery = (from: string, to: string) =>
+export const calendarQuery = (from: string, to: string, utcOffset = 0) =>
   queryOptions({
-    queryKey: [...keys.calendar, from, to],
-    queryFn: () => unwrap(getCalendar({ query: { from, to }, throwOnError: true })),
+    queryKey: [...keys.calendar, from, to, utcOffset],
+    queryFn: () =>
+      unwrap(getCalendar({ query: { from, to, utc_offset: utcOffset }, throwOnError: true })),
   });
 
 /** Invalidate by prefix: `invalidate(keys.tasks)` refreshes every task query. */

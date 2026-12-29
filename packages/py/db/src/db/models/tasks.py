@@ -36,7 +36,10 @@ class Task(SQLModel, table=True):
     position: float = Field(default=0.0)
     due_date: date | None = Field(default=None)
     # The planned moment; feeds the calendar view and the phase-3 CalDAV sync.
+    # All-day plannings store the user's local midnight and set the flag, so
+    # "March 15" never reads as "March 15, 00:00".
     scheduled_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
+    scheduled_all_day: bool = Field(default=False)
     completed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     # Phase 2: recurrence. Template tasks carry a rule; instances point at their template.
     recurrence_rule_id: uuid.UUID | None = Field(default=None, foreign_key="recurrence_rules.id", ondelete="SET NULL")

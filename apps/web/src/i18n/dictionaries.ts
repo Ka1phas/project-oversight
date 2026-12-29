@@ -59,6 +59,7 @@ export const en = {
   "tasks.noProject": "Standalone (no project)",
   "tasks.dueDate": "Due date",
   "tasks.scheduledAt": "Scheduled",
+  "tasks.timeOptional": "Time (optional) — leave empty for an all-day planning",
   "tasks.empty": "No tasks match.",
   "tasks.allProjects": "All projects",
   "tasks.allStatuses": "All statuses",
@@ -119,6 +120,7 @@ export const en = {
   "today.habits": "Habits today",
   "today.empty": "Nothing is due today.",
   "today.emptyHint": "Enjoy the free day or plan something new.",
+  "today.allDay": "all-day",
   "tasks.standalone": "Standalone",
   "tasks.deleteHint": "Its notes and links are kept.",
 
@@ -215,6 +217,7 @@ export const de: Record<MessageKey, string> = {
   "tasks.noProject": "Eigenständig (kein Projekt)",
   "tasks.dueDate": "Fälligkeitsdatum",
   "tasks.scheduledAt": "Geplant",
+  "tasks.timeOptional": "Uhrzeit (optional) — leer lassen für eine ganztägige Planung",
   "tasks.empty": "Keine passenden Aufgaben.",
   "tasks.allProjects": "Alle Projekte",
   "tasks.allStatuses": "Alle Status",
@@ -275,6 +278,7 @@ export const de: Record<MessageKey, string> = {
   "today.habits": "Gewohnheiten heute",
   "today.empty": "Heute ist nichts fällig.",
   "today.emptyHint": "Genieße den freien Tag oder plane etwas Neues.",
+  "today.allDay": "ganztägig",
   "tasks.standalone": "Eigenständig",
   "tasks.deleteHint": "Notizen und Links bleiben erhalten.",
 

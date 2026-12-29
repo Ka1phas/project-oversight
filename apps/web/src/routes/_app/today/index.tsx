@@ -96,7 +96,14 @@ const TodayPage = () => {
           <h2 className="text-sm font-semibold text-gray-700 dark:text-gray-300">{t("today.scheduled")}</h2>
           <ul className="flex flex-col gap-2">
             {data.scheduled_today.map((task) =>
-              taskRow(task, task.scheduled_at !== null ? formatTime(task.scheduled_at, locale) : ""),
+              taskRow(
+                task,
+                task.scheduled_all_day
+                  ? t("today.allDay")
+                  : task.scheduled_at !== null
+                    ? formatTime(task.scheduled_at, locale)
+                    : "",
+              ),
             )}
           </ul>
         </section>

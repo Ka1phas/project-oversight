@@ -62,10 +62,16 @@ async def list_calendar_tasks(
     *,
     from_date: date,
     to_date: date,
+    utc_offset_minutes: int = 0,
 ) -> Sequence[Task]:
-    """Tasks touching the inclusive date range, by scheduled moment or due date."""
-    start = datetime.combine(from_date, time.min)
-    end = datetime.combine(to_date + timedelta(days=1), time.min)
+    """Tasks touching the inclusive date range, by scheduled moment or due date.
+
+    The scheduled window is computed in the user's timezone (JS getTimezoneOffset
+    convention) so evening and all-day plannings land on their local day.
+    """
+    tz = timezone(timedelta(minutes=-utc_offset_minutes))
+    start = datetime.combine(from_date, time.min, tzinfo=tz).astimezone(timezone.utc)
+    end = datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
     stmt = (
         select(Task)
         .where(Task.owner_id == owner_id)
@@ -168,6 +174,7 @@ async def _spawn_instance(
         priority=template.priority,
         position=await next_position(session, owner_id, "todo"),
         scheduled_at=occurrence,
+        scheduled_all_day=template.scheduled_all_day,
         recurrence_parent_id=template.id,
     )
     return await insert(session, instance)

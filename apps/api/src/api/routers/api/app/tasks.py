@@ -33,6 +33,8 @@ class TaskCreate(BaseModel):
     priority: TaskPriority = "none"
     due_date: date | None = None
     scheduled_at: datetime | None = None
+    # True when only the day was planned (no time); the client stores local midnight.
+    scheduled_all_day: bool = False
     # Absent: appended at the bottom of the status column.
     position: float | None = None
 
@@ -47,6 +49,7 @@ class TaskPatch(BaseModel):
     priority: TaskPriority | None = None
     due_date: date | None = None
     scheduled_at: datetime | None = None
+    scheduled_all_day: bool | None = None
     position: float | None = None
 
 
@@ -71,6 +74,7 @@ class TaskOut(BaseModel):
     position: float
     due_date: date | None
     scheduled_at: datetime | None
+    scheduled_all_day: bool
     completed_at: datetime | None
     recurrence_rule_id: UUID | None
     recurrence_parent_id: UUID | None

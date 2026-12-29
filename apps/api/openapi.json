@@ -1225,6 +1225,11 @@
             ],
             "title": "Project Id"
           },
+          "scheduled_all_day": {
+            "default": false,
+            "title": "Scheduled All Day",
+            "type": "boolean"
+          },
           "scheduled_at": {
             "anyOf": [
               {
@@ -1382,6 +1387,10 @@
             ],
             "title": "Recurrence Rule Id"
           },
+          "scheduled_all_day": {
+            "title": "Scheduled All Day",
+            "type": "boolean"
+          },
           "scheduled_at": {
             "anyOf": [
               {
@@ -1427,6 +1436,7 @@
           "position",
           "due_date",
           "scheduled_at",
+          "scheduled_all_day",
           "completed_at",
           "recurrence_rule_id",
           "recurrence_parent_id",
@@ -1523,6 +1533,17 @@
               }
             ],
             "title": "Project Id"
+          },
+          "scheduled_all_day": {
+            "anyOf": [
+              {
+                "type": "boolean"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Scheduled All Day"
           },
           "scheduled_at": {
             "anyOf": [
@@ -1755,6 +1776,16 @@
               "format": "date",
               "title": "To",
               "type": "string"
+            }
+          },
+          {
+            "in": "query",
+            "name": "utc_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Utc Offset",
+              "type": "integer"
             }
           }
         ],

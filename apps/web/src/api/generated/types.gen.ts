@@ -602,6 +602,10 @@ export type TaskCreate = {
      */
     project_id?: string | null;
     /**
+     * Scheduled All Day
+     */
+    scheduled_all_day?: boolean;
+    /**
      * Scheduled At
      */
     scheduled_at?: string | null;
@@ -668,6 +672,10 @@ export type TaskOut = {
      */
     recurrence_rule_id: string | null;
     /**
+     * Scheduled All Day
+     */
+    scheduled_all_day: boolean;
+    /**
      * Scheduled At
      */
     scheduled_at: string | null;
@@ -717,6 +725,10 @@ export type TaskPatch = {
      * Project Id
      */
     project_id?: string | null;
+    /**
+     * Scheduled All Day
+     */
+    scheduled_all_day?: boolean | null;
     /**
      * Scheduled At
      */
@@ -839,6 +851,10 @@ export type GetCalendarData = {
          * To
          */
         to: string;
+        /**
+         * Utc Offset
+         */
+        utc_offset?: number;
     };
     url: '/api/calendar';
 };

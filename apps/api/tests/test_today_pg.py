@@ -102,6 +102,57 @@ def test_today_groups_tasks_and_habits(scratch_url: str) -> None:
     asyncio.run(scenario())
 
 
+def test_all_day_scheduling_uses_the_local_day(scratch_url: str) -> None:
+    async def scenario() -> None:
+        import httpx
+
+        try:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=_client_app()), base_url="http://test"
+            ) as client:
+                # All-day planning for March 15 in UTC+1: local midnight is 23:00Z on the 14th.
+                all_day = (
+                    await client.post(
+                        "/api/tasks",
+                        json={
+                            "title": "All day",
+                            "scheduled_at": "2026-03-14T23:00:00Z",
+                            "scheduled_all_day": True,
+                        },
+                    )
+                ).json()
+                assert all_day["scheduled_all_day"] is True
+                # A timed planning on the same day for comparison.
+                await client.post(
+                    "/api/tasks",
+                    json={"title": "Timed", "scheduled_at": "2026-03-15T13:00:00Z", "scheduled_all_day": False},
+                )
+
+                # Today view, Berlin offset (-60): both belong to March 15 local.
+                response = await client.get(
+                    "/api/today", params={"date": "2026-03-15", "utc_offset": -60}
+                )
+                titles = [t["title"] for t in response.json()["scheduled_today"]]
+                assert sorted(titles) == ["All day", "Timed"]
+                # ...and not to March 14 local.
+                response = await client.get(
+                    "/api/today", params={"date": "2026-03-14", "utc_offset": -60}
+                )
+                assert response.json()["scheduled_today"] == []
+
+                # Calendar with the same offset finds both on March 15.
+                response = await client.get(
+                    "/api/calendar",
+                    params={"from": "2026-03-15", "to": "2026-03-15", "utc_offset": -60},
+                )
+                titles = [t["title"] for t in response.json()]
+                assert sorted(titles) == ["All day", "Timed"]
+        finally:
+            await _dispose()
+
+    asyncio.run(scenario())
+
+
 def test_today_respects_the_client_utc_offset(scratch_url: str) -> None:
     async def scenario() -> None:
         import httpx

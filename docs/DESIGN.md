@@ -219,6 +219,15 @@ server's. Habit rules are evaluated with dtstart = the habit's creation day
 UI builds). Rendered at `/today`, first nav item, and the landing page (`/`
 redirects there; `/projects` opted out via `staticData: { landing: false }`).
 
+### Time-optional plannings (added with the today view)
+`tasks.scheduled_all_day` (bool, default false) marks plannings without a time.
+The client stores all-day plannings as the user's **local midnight** and sends
+the flag; the today view and the calendar (`GET /api/calendar` also takes
+`utc_offset`) compare local days, so all-day and timed plannings land on the
+correct day in any timezone. The task detail edits date + optional time
+(`src/lib/dates.ts` `combineScheduled`/`splitScheduled`); the today view shows
+"all-day" instead of a time. Series instances inherit the template's flag.
+
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
 |---|---|

@@ -23,6 +23,9 @@ async def get_calendar(
     user: CurrentUserDep,
     from_date: Annotated[date, Query(alias="from")],
     to_date: Annotated[date, Query(alias="to")],
+    utc_offset: Annotated[int, Query(alias="utc_offset")] = 0,
 ) -> list[TaskOut]:
-    rows = await task_accessors.list_calendar_tasks(session, user.id, from_date=from_date, to_date=to_date)
+    rows = await task_accessors.list_calendar_tasks(
+        session, user.id, from_date=from_date, to_date=to_date, utc_offset_minutes=utc_offset
+    )
     return [TaskOut.model_validate(row) for row in rows]
