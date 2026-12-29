@@ -44,7 +44,8 @@ A single place to:
 |---|---|---|---|
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
-| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | next |
+| **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | design fixed — built in batches A → B → C (see §5) |
+| **3 — Apple Calendar sync** | CalDAV connection, two-way sync of scheduled tasks with iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | after 2.5 |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -87,6 +88,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | status | enum | `active` / `on_hold` / `completed` / `archived` |
 | color | str, nullable | hex, UI accent |
 | position | float | manual ordering in lists (fractional indexing) |
+| image / image_mime | BYTEA / str, nullable | phase 2.5: project picture, client-side downscaled before upload |
 | created_at / updated_at | timestamptz | |
 
 ### 4.4 `tasks`
@@ -228,6 +230,27 @@ correct day in any timezone. The task detail edits date + optional time
 (`src/lib/dates.ts` `combineScheduled`/`splitScheduled`); the today view shows
 "all-day" instead of a time. Series instances inherit the template's flag.
 
+### Phase 2.5 — quality-of-life batch (collected before phase 3)
+
+Ten requirements, fixed in design review, built in three batches (each its own
+branch + PR per the AGENTS.md workflow), in order **A → B → C**:
+
+| # | Requirement | Batch | Notes |
+|---|---|---|---|
+| R1 | **Habit editing** — name and schedule (rrule) editable in the UI | A | `PATCH /api/habits/{id}` exists; rhythm changes apply to the **future only** — check-in history and streaks are facts and stay untouched; rule dtstart remains the habit's creation day |
+| R2 | **Note delete & link edit in the UI** | A | buttons wired to the existing `DELETE /api/notes/{id}` and `PATCH /api/links/{id}` |
+| R3 | **Quick capture on `/today`** — inline form to create a task without leaving the page | A | title required; optional project/category; lands in the matching today group |
+| R4 | **Calendar week view** — month/week toggle on `/calendar` | B | reuses `GET /api/calendar` with a 7-day range |
+| R5 | **Search** across tasks (title/description), projects (name/description) and notes (body) | B | plain substring match (ILIKE), no full-text index in 2.5; results grouped by type |
+| R6 | **Project archive filter** — hide/show archived + completed projects on `/projects` | B | API `status` filter exists; UI chips to be built |
+| R7 | **Dark-mode toggle** — light/dark/system in settings | A | `dark:` classes exist everywhere; choice persisted (cookie), follows system by default |
+| R8 | **Data export** — JSON backup of all user data on demand | C | `GET /api/export`, download triggered from settings |
+| R9 | **Project grouping by category** on `/projects` | B | category headings, uncategorized group last |
+| R10 | **Project images** — upload per project, shown as thumbnail in the overview and in the detail view | C | client-side downscale before upload (max ~1024 px, WebP with JPEG fallback) to keep file size small; stored as `projects.image` BYTEA + `image_mime` in Postgres (no extra infrastructure, included in export/backups); served via `GET /api/projects/{id}/image` with cache headers; the same image serves thumbnail and detail (CSS-scaled) |
+
+**Batches:** A = R1, R2, R3, R7 (UI completion) · B = R4, R5, R6, R9 (views &
+orientation) · C = R8, R10 (data & media).
+
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
 |---|---|
@@ -322,5 +345,8 @@ Resolved during design review:
 2. Task statuses — `on_hold` added (same word as the project status): `backlog / todo / in_progress / on_hold / done`.
 3. Standalone notes — confirmed (a note with both parents null).
 4. Habits — binary `done`/`skipped` check-ins, no countable targets.
-5. Calendar view — month only in v1.
+5. Calendar view — month only in v1 (week view added in phase 2.5, R4).
 6. `due_date` ↔ all-day event mapping — deferred to the phase 3 build.
+7. Phase 2.5 scope — ten requirements (R1–R10, §5) collected before phase 3; built in
+   batches A → B → C; project images stored as Postgres BYTEA (client-side downscaled);
+   habit schedule edits apply to the future only, history untouched.
