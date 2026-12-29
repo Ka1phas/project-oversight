@@ -174,4 +174,5 @@ const TodayPage = () => {
 
 export const Route = createFileRoute("/_app/today/")({
   component: TodayPage,
+  staticData: { landing: true },
 });

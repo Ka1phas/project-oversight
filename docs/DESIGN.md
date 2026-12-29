@@ -216,7 +216,8 @@ habits whose rule occurs on the date, each with that day's check-in entry. The
 client sends its local date and UTC offset so "today" is the user's day, not the
 server's. Habit rules are evaluated with dtstart = the habit's creation day
 (habits have no explicit start column; irrelevant for the interval-1 presets the
-UI builds). Rendered at `/today`, first nav item.
+UI builds). Rendered at `/today`, first nav item, and the landing page (`/`
+redirects there; `/projects` opted out via `staticData: { landing: false }`).
 
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
@@ -239,7 +240,7 @@ generated client; optimistic updates for task moves and check-ins.
 
 | Route | Screen | Key components |
 |---|---|---|
-| `/` | redirects to `/projects` (uses the scaffold's `landingPath` convention) | — |
+| `/` | redirects to `/today` (the today view claims the landing page) | — |
 | `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in | section lists, compact habit rows with done/skipped buttons, click → task detail |
 | `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
 | `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, recurrence section, notes thread, links), `NoteComposer`, `LinkList` |
