@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInHabitData, CheckInHabitErrors, CheckInHabitResponses, ClearTaskRecurrenceData, ClearTaskRecurrenceErrors, ClearTaskRecurrenceResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateHabitData, CreateHabitErrors, CreateHabitResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteHabitData, DeleteHabitEntryData, DeleteHabitEntryErrors, DeleteHabitEntryResponses, DeleteHabitErrors, DeleteHabitResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectImageData, DeleteProjectImageErrors, DeleteProjectImageResponses, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, ExportDataData, ExportDataResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetHabitData, GetHabitErrors, GetHabitResponses, GetHabitStatsData, GetHabitStatsErrors, GetHabitStatsResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectImageData, GetProjectImageErrors, GetProjectImageResponses, GetProjectResponses, GetRecurrenceRuleData, GetRecurrenceRuleErrors, GetRecurrenceRuleResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTodayData, GetTodayErrors, GetTodayResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListHabitEntriesData, ListHabitEntriesErrors, ListHabitEntriesResponses, ListHabitsData, ListHabitsErrors, ListHabitsResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, SearchData, SearchErrors, SearchResponses, SetTaskRecurrenceData, SetTaskRecurrenceErrors, SetTaskRecurrenceResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateHabitData, UpdateHabitErrors, UpdateHabitResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UploadProjectImageData, UploadProjectImageErrors, UploadProjectImageResponses } from './types.gen';
+import type { CheckInHabitData, CheckInHabitErrors, CheckInHabitResponses, ClearTaskRecurrenceData, ClearTaskRecurrenceErrors, ClearTaskRecurrenceResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateHabitData, CreateHabitErrors, CreateHabitResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCalendarConnectionData, DeleteCalendarConnectionResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteHabitData, DeleteHabitEntryData, DeleteHabitEntryErrors, DeleteHabitEntryResponses, DeleteHabitErrors, DeleteHabitResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectImageData, DeleteProjectImageErrors, DeleteProjectImageResponses, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, DiscoverCalendarsData, DiscoverCalendarsErrors, DiscoverCalendarsResponses, ExportDataData, ExportDataResponses, GetCalendarConnectionData, GetCalendarConnectionResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetHabitData, GetHabitErrors, GetHabitResponses, GetHabitStatsData, GetHabitStatsErrors, GetHabitStatsResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectImageData, GetProjectImageErrors, GetProjectImageResponses, GetProjectResponses, GetRecurrenceRuleData, GetRecurrenceRuleErrors, GetRecurrenceRuleResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTodayData, GetTodayErrors, GetTodayResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListHabitEntriesData, ListHabitEntriesErrors, ListHabitEntriesResponses, ListHabitsData, ListHabitsErrors, ListHabitsResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, SaveCalendarConnectionData, SaveCalendarConnectionErrors, SaveCalendarConnectionResponses, SearchData, SearchErrors, SearchResponses, SetTaskRecurrenceData, SetTaskRecurrenceErrors, SetTaskRecurrenceResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateHabitData, UpdateHabitErrors, UpdateHabitResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UploadProjectImageData, UploadProjectImageErrors, UploadProjectImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -22,6 +22,46 @@ export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends 
  * Tasks scheduled or due within a date range
  */
 export const getCalendar = <ThrowOnError extends boolean = false>(options: Options<GetCalendarData, ThrowOnError>): RequestResult<GetCalendarResponses, GetCalendarErrors, ThrowOnError> => (options.client ?? client).get<GetCalendarResponses, GetCalendarErrors, ThrowOnError>({ url: '/api/calendar', ...options });
+
+/**
+ * Remove the CalDAV connection
+ */
+export const deleteCalendarConnection = <ThrowOnError extends boolean = false>(options?: Options<DeleteCalendarConnectionData, ThrowOnError>): RequestResult<DeleteCalendarConnectionResponses, unknown, ThrowOnError> => (options?.client ?? client).delete<DeleteCalendarConnectionResponses, unknown, ThrowOnError>({ url: '/api/calendar/connection', ...options });
+
+/**
+ * CalDAV connection status
+ */
+export const getCalendarConnection = <ThrowOnError extends boolean = false>(options?: Options<GetCalendarConnectionData, ThrowOnError>): RequestResult<GetCalendarConnectionResponses, unknown, ThrowOnError> => (options?.client ?? client).get<GetCalendarConnectionResponses, unknown, ThrowOnError>({ url: '/api/calendar/connection', ...options });
+
+/**
+ * Save the CalDAV connection
+ *
+ * Verify the credentials against the chosen calendar, then store the connection.
+ */
+export const saveCalendarConnection = <ThrowOnError extends boolean = false>(options: Options<SaveCalendarConnectionData, ThrowOnError>): RequestResult<SaveCalendarConnectionResponses, SaveCalendarConnectionErrors, ThrowOnError> => (options.client ?? client).post<SaveCalendarConnectionResponses, SaveCalendarConnectionErrors, ThrowOnError>({
+    url: '/api/calendar/connection',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
+
+/**
+ * List the account's calendars
+ *
+ * Validate the credentials against the CalDAV server and list its calendars.
+ *
+ * Nothing is stored; the password is used transiently for this request only.
+ */
+export const discoverCalendars = <ThrowOnError extends boolean = false>(options: Options<DiscoverCalendarsData, ThrowOnError>): RequestResult<DiscoverCalendarsResponses, DiscoverCalendarsErrors, ThrowOnError> => (options.client ?? client).post<DiscoverCalendarsResponses, DiscoverCalendarsErrors, ThrowOnError>({
+    url: '/api/calendar/connection/discover',
+    ...options,
+    headers: {
+        'Content-Type': 'application/json',
+        ...options.headers
+    }
+});
 
 /**
  * List categories

@@ -19,6 +19,7 @@ import {
   createProjectNote,
   createTask,
   createTaskNote,
+  deleteCalendarConnection,
   deleteCategory,
   deleteHabit,
   deleteHabitEntry,
@@ -26,8 +27,10 @@ import {
   deleteNote,
   deleteProject,
   deleteTask,
+  discoverCalendars,
   exportData,
   getCalendar,
+  getCalendarConnection,
   getHabitStats,
   getMe,
   getProject,
@@ -43,6 +46,7 @@ import {
   listTasks,
   listTaskNotes,
   moveTask,
+  saveCalendarConnection,
   search,
   setTaskRecurrence,
   updateCategory,
@@ -55,6 +59,8 @@ import {
 import type {
   CategoryCreate,
   CategoryPatch,
+  ConnectionIn,
+  CredentialsIn,
   EntryCreate,
   HabitCreate,
   HabitPatch,
@@ -74,7 +80,9 @@ import {
 } from "@/lib/images";
 
 export type {
+  CalendarInfoOut,
   CategoryOut,
+  ConnectionOut,
   EntryOut as HabitEntryOut,
   HabitOut,
   HabitTodayOut,
@@ -120,6 +128,7 @@ export const keys = {
   habits: ["habits"] as const,
   today: ["today"] as const,
   search: ["search"] as const,
+  calendarConnection: ["calendar-connection"] as const,
 };
 
 export const meQuery = queryOptions({
@@ -263,6 +272,36 @@ export const useExportData = () =>
   useMutation({
     mutationFn: () => unwrap(exportData({ throwOnError: true })),
   });
+
+/* Phase 3a: the CalDAV connection (sync itself is phase 3b). */
+
+export const calendarConnectionQuery = queryOptions({
+  queryKey: keys.calendarConnection,
+  queryFn: () => unwrap(getCalendarConnection({ throwOnError: true })),
+});
+
+export const useDiscoverCalendars = () =>
+  useMutation({
+    mutationFn: (body: CredentialsIn) =>
+      unwrap(discoverCalendars({ body, throwOnError: true })),
+  });
+
+export const useSaveCalendarConnection = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (body: ConnectionIn) =>
+      unwrap(saveCalendarConnection({ body, throwOnError: true })),
+    onSuccess: () => invalidate(keys.calendarConnection),
+  });
+};
+
+export const useDeleteCalendarConnection = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: () => unwrap(deleteCalendarConnection({ throwOnError: true })),
+    onSuccess: () => invalidate(keys.calendarConnection),
+  });
+};
 
 export const useCreateCategory = () => {
   const invalidate = useInvalidate();

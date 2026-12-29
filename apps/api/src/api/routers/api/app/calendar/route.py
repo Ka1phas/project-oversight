@@ -11,8 +11,8 @@ from fastapi import APIRouter, Query
 
 from db.accessors import tasks as task_accessors
 
-from ._deps import CurrentUserDep, SessionDep
-from .tasks import TaskOut
+from .._deps import CurrentUserDep, SessionDep
+from ..tasks import TaskOut
 
 router = APIRouter(tags=["calendar"])
 

@@ -45,7 +45,7 @@ A single place to:
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
 | **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | ✅ implemented (batches A, B, C) |
-| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | next |
+| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | in progress — 3a connection built, 3b sync + 3c UI next |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -152,6 +152,12 @@ the template task stays in `backlog` and is not shown on boards directly.
 `habits`: id, owner_id, name, description, rrule (schedule), color, archived_at.
 `habit_entries`: id, habit_id, entry_date, status (`done` / `skipped`), note, created_at.
 Streaks and completion rates are computed from entries, not stored.
+
+### 4.9 `calendar_connections` (phase 3a)
+One row per owner (unique `owner_id`): `username` (Apple ID — an identifier,
+stays readable), `password_encrypted` (AES-GCM token, **never plaintext** — the
+key is the `CALDAV_CREDENTIAL_KEY` setting / workspace secret, not in the DB),
+`calendar_url`, `calendar_displayname`, created_at/updated_at.
 
 ---
 
@@ -284,8 +290,9 @@ Batch C implementation notes:
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
 |---|---|
-| `GET/POST/DELETE /api/calendar/connection` | CalDAV account + target calendar (app-specific password in the secrets store, never plaintext in Postgres); setup discovers the account's calendars and stores the chosen one |
-| `POST /api/calendar/sync` | one-way push: app → iCloud; tasks carry `calendar_event_uid`/`calendar_etag` |
+| `GET/POST/DELETE /api/calendar/connection` | connection status / save (verifies credentials against the chosen calendar, stores the password AES-GCM-encrypted) / remove; status never returns the password |
+| `POST /api/calendar/connection/discover` | validate credentials transiently and list the account's calendars (for the picker); nothing stored |
+| `POST /api/calendar/sync` | one-way push: app → iCloud; tasks carry `calendar_event_uid`/`calendar_etag` (phase 3b) |
 
 ### Phase 4
 | Endpoint | Purpose |
@@ -310,7 +317,7 @@ generated client; optimistic updates for task moves and check-ins.
 | `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
 | `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
-| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, JSON data export; phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, theme radio group, export button, `CalendarConnectionForm` |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection (phase 3a), JSON data export; phase 3b: sync button; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
 
 Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
 `<html>` (`@custom-variant dark` in `index.css`), not the media query. The choice
@@ -365,6 +372,27 @@ events are edited in the app, never in iCloud. Nothing is read back.
 - First version: manual sync on demand; periodic/background sync later.
 - Credentials live in the app's secrets store (the scaffold has
   `MISTRAL_SECRETS_ENABLED`), never in Postgres plaintext.
+
+Phase 3a implementation notes (connection setup, built):
+
+- **Password storage**: workspace secrets are read-only at runtime (no write
+  API), so a password entered in the UI cannot be written there. It is stored
+  in Postgres as an AES-GCM token instead (`calendar/_crypto.py`); the key is
+  the `CALDAV_CREDENTIAL_KEY` setting (`packages/py/env/src/env/caldav.py`) —
+  local `.env` wins, on Mistral Apps the workspace secret of the same name.
+  This satisfies "never plaintext in Postgres" while keeping the UI flow.
+- **CalDAV client** (`calendar/_caldav.py`): minimal async httpx client, three
+  PROPFIND steps (current-user-principal → calendar-home-set → collections,
+  Depth 0/0/1), local-name XML parsing, Basic auth, redirect-following.
+  Errors carry machine-readable codes (`invalid_credentials`,
+  `connection_failed`, `discovery_failed`, `no_calendars`).
+- **Routing**: `calendar.py` became the `calendar/` package — `route.py` keeps
+  the calendar view at `/api/calendar`, `connection.py` serves
+  `/api/calendar/connection` (the file router maps the directory tree to URLs).
+- **Tests**: discovery runs against an httpx `MockTransport` with canned
+  PROPFIND XML (no real iCloud in tests); router tests monkeypatch the network
+  functions and exercise storage, encryption at rest and error mapping against
+  the real scratch Postgres.
 
 ## 9. Phase 4 — multi-user design notes
 
