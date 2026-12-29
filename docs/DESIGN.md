@@ -240,12 +240,12 @@ branch + PR per the AGENTS.md workflow), in order **A → B → C**:
 | R1 | **Habit editing** — name and schedule (rrule) editable in the UI | A | ✅ implemented | `PATCH /api/habits/{id}` exists; rhythm changes apply to the **future only** — check-in history and streaks are facts and stay untouched; rule dtstart remains the habit's creation day; custom rules the presets cannot parse stay read-only |
 | R2 | **Note delete & link edit in the UI** | A | ✅ implemented | buttons wired to the existing `DELETE /api/notes/{id}` and `PATCH /api/links/{id}`; shared `LinkList` component (inline edit + delete) replaces the duplicated lists |
 | R3 | **Quick capture on `/today`** — inline form to create a task without leaving the page | A | ✅ implemented | title required; optional project; when: due today / scheduled today (all-day) / no date (backlog) |
-| R4 | **Calendar week view** — month/week toggle on `/calendar` | B | open | reuses `GET /api/calendar` with a 7-day range |
-| R5 | **Search** across tasks (title/description), projects (name/description) and notes (body) | B | open | plain substring match (ILIKE), no full-text index in 2.5; results grouped by type |
-| R6 | **Project archive filter** — hide/show archived + completed projects on `/projects` | B | open | API `status` filter exists; UI chips to be built |
+| R4 | **Calendar week view** — month/week toggle on `/calendar` | B | ✅ implemented | Monday-first week grid (`weekGrid` in `src/lib/dates.ts`); reuses `GET /api/calendar` with a 7-day range; week navigation ±7 days |
+| R5 | **Search** across tasks (title/description), projects (name/description) and notes (body) | B | ✅ implemented | `GET /api/search?q=` — ILIKE substring, wildcards escaped, series templates hidden (instances found instead); `/search` page groups results by type; task/note hits open the task detail, project hits navigate to the project |
+| R6 | **Project archive filter** — hide/show archived + completed projects on `/projects` | B | ✅ implemented | toggle button on `/projects`; completed + archived hidden by default (client-side filter over the unfiltered list) |
 | R7 | **Dark-mode toggle** — light/dark/system in settings | A | ✅ implemented | `dark:` classes key off a `.dark` class on `<html>` (`@custom-variant dark`); choice persisted in a `theme` cookie, applied pre-paint by an inline init script; "system" follows `prefers-color-scheme` |
 | R8 | **Data export** — JSON backup of all user data on demand | C | open | `GET /api/export`, download triggered from settings |
-| R9 | **Project grouping by category** on `/projects` | B | open | category headings, uncategorized group last |
+| R9 | **Project grouping by category** on `/projects` | B | ✅ implemented | `groupProjectsByCategory` in `src/lib/projects.ts`; groups follow the categories' name order, uncategorized last; projects with a deleted category fall into uncategorized |
 | R10 | **Project images** — upload per project, shown as thumbnail in the overview and in the detail view | C | open | client-side downscale before upload (max ~1024 px, WebP with JPEG fallback) to keep file size small; stored as `projects.image` BYTEA + `image_mime` in Postgres (no extra infrastructure, included in export/backups); served via `GET /api/projects/{id}/image` with cache headers; the same image serves thumbnail and detail (CSS-scaled) |
 
 **Batches:** A = R1, R2, R3, R7 (UI completion) · B = R4, R5, R6, R9 (views &
@@ -259,6 +259,15 @@ Batch A implementation notes:
 - **All task and habit mutations now also invalidate the `today` query** — before
   batch A, check-ins and task changes did not refresh the today view (the query
   key `["today", date]` matched no invalidation prefix).
+
+Batch B implementation notes:
+
+- **Search endpoint** `GET /api/search?q=&limit=` returns compact
+  `{tasks, projects, notes}` groups (id + title/name/body + status/parent refs).
+  Matching is ILIKE with the user's `%`/`_` escaped (`db/accessors/_ilike.py`);
+  no full-text index. Series templates are excluded like in every list.
+- **Week view** shares the month view's day-cell rendering; only the day set,
+  title, navigation step and empty text differ.
 
 ### Phase 3 (Apple Calendar)
 | Endpoint | Purpose |
@@ -283,10 +292,11 @@ generated client; optimistic updates for task moves and check-ins.
 |---|---|---|
 | `/` | redirects to `/today` (the today view claims the landing page) | — |
 | `/today` | the aggregated day: overdue, scheduled, due tasks + due habits with check-in, plus quick capture (create a task due/scheduled today or undated) | section lists, compact habit rows with done/skipped buttons, quick-capture form, click → task detail |
-| `/projects` | project list, create project | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category filter |
+| `/projects` | project list grouped by category (uncategorized last), create project, toggle to show/hide completed + archived | `ProjectCard` (name, status chip, category chip, progress), `ProjectForm`, category group headings |
 | `/projects/$projectId` | project detail | header (status, category, links, notes), **`KanbanBoard`** (5 status columns — backlog, todo, in_progress, on_hold, done — drag-and-drop via fractional `position`), `TaskCard`, `TaskDetail` drawer (description, instructions, recurrence section, notes thread, links), `NoteComposer`, `LinkList` |
 | `/tasks` | global task list/table | filter bar (status, project, category, priority, due range), series-template toggle, sortable table, inline status change |
-| `/calendar` | month calendar of scheduled/due tasks | `CalendarGrid`, day cell with task chips, click → task detail |
+| `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
+| `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
 | `/settings` | language switch (en/de), theme switch (light/dark/system), category management; phase 3: calendar connection; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnectionForm` |
 

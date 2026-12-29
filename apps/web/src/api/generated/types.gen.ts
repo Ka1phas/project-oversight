@@ -381,6 +381,28 @@ export type NotePatch = {
 };
 
 /**
+ * NoteSearchOut
+ */
+export type NoteSearchOut = {
+    /**
+     * Body
+     */
+    body: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Project Id
+     */
+    project_id: string | null;
+    /**
+     * Task Id
+     */
+    task_id: string | null;
+};
+
+/**
  * ProjectCreate
  */
 export type ProjectCreate = {
@@ -483,6 +505,24 @@ export type ProjectPatch = {
 };
 
 /**
+ * ProjectSearchOut
+ */
+export type ProjectSearchOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Name
+     */
+    name: string;
+    /**
+     * Status
+     */
+    status: string;
+};
+
+/**
  * RecurrenceIn
  */
 export type RecurrenceIn = {
@@ -541,6 +581,24 @@ export type RecurrenceRuleOut = {
      * Start Date
      */
     start_date: string;
+};
+
+/**
+ * SearchOut
+ */
+export type SearchOut = {
+    /**
+     * Notes
+     */
+    notes: Array<NoteSearchOut>;
+    /**
+     * Projects
+     */
+    projects: Array<ProjectSearchOut>;
+    /**
+     * Tasks
+     */
+    tasks: Array<TaskSearchOut>;
 };
 
 /**
@@ -757,6 +815,28 @@ export type TaskPosition = {
      * Status
      */
     status: 'backlog' | 'todo' | 'in_progress' | 'on_hold' | 'done';
+};
+
+/**
+ * TaskSearchOut
+ */
+export type TaskSearchOut = {
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Project Id
+     */
+    project_id: string | null;
+    /**
+     * Status
+     */
+    status: string;
+    /**
+     * Title
+     */
+    title: string;
 };
 
 /**
@@ -1823,6 +1903,40 @@ export type GetRecurrenceRuleResponses = {
 };
 
 export type GetRecurrenceRuleResponse = GetRecurrenceRuleResponses[keyof GetRecurrenceRuleResponses];
+
+export type SearchData = {
+    body?: never;
+    path?: never;
+    query: {
+        /**
+         * Q
+         */
+        q: string;
+        /**
+         * Limit
+         */
+        limit?: number;
+    };
+    url: '/api/search';
+};
+
+export type SearchErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SearchError = SearchErrors[keyof SearchErrors];
+
+export type SearchResponses = {
+    /**
+     * Successful Response
+     */
+    200: SearchOut;
+};
+
+export type SearchResponse = SearchResponses[keyof SearchResponses];
 
 export type ListTasksData = {
     body?: never;

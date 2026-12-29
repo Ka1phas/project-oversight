@@ -6,6 +6,7 @@ from uuid import UUID
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from db.accessors._ilike import ilike_pattern
 from db.models.notes import Note
 from db.models.users import utcnow
 
@@ -25,6 +26,21 @@ async def list_notes(
     if task_id is not None:
         stmt = stmt.where(Note.task_id == task_id)
     stmt = stmt.order_by(Note.created_at).limit(limit).offset(offset)
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def search_notes(
+    session: AsyncSession, owner_id: UUID, query: str, *, limit: int = 20
+) -> Sequence[Note]:
+    """Notes whose body contains ``query`` (case-insensitive)."""
+    pattern = ilike_pattern(query)
+    stmt = (
+        select(Note)
+        .where(Note.owner_id == owner_id, Note.body.ilike(pattern, escape="\\"))
+        .order_by(Note.created_at)
+        .limit(limit)
+    )
     result = await session.execute(stmt)
     return result.scalars().all()
 

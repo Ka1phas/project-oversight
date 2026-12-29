@@ -3,9 +3,11 @@
 from collections.abc import Sequence
 from uuid import UUID
 
+from sqlalchemy import or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
+from db.accessors._ilike import ilike_pattern
 from db.models.projects import Project
 from db.models.users import utcnow
 
@@ -25,6 +27,27 @@ async def list_projects(
     if category_id is not None:
         stmt = stmt.where(Project.category_id == category_id)
     stmt = stmt.order_by(Project.position, Project.created_at).limit(limit).offset(offset)
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def search_projects(
+    session: AsyncSession, owner_id: UUID, query: str, *, limit: int = 20
+) -> Sequence[Project]:
+    """Projects of every status whose name or description contains ``query``."""
+    pattern = ilike_pattern(query)
+    stmt = (
+        select(Project)
+        .where(
+            Project.owner_id == owner_id,
+            or_(
+                Project.name.ilike(pattern, escape="\\"),
+                Project.description.ilike(pattern, escape="\\"),
+            ),
+        )
+        .order_by(Project.position, Project.created_at)
+        .limit(limit)
+    )
     result = await session.execute(stmt)
     return result.scalars().all()
 
