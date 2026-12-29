@@ -72,6 +72,8 @@ export const en = {
   "tasks.linkNote": "Why it matters",
   "tasks.noNotes": "No notes yet.",
   "tasks.noLinks": "No links yet.",
+  "notes.edit": "Edit",
+  "notes.edited": "edited",
   "tasks.standalone": "Standalone",
   "tasks.deleteHint": "Its notes and links are kept.",
 
@@ -181,6 +183,8 @@ export const de: Record<MessageKey, string> = {
   "tasks.linkNote": "Warum er wichtig ist",
   "tasks.noNotes": "Noch keine Notizen.",
   "tasks.noLinks": "Noch keine Links.",
+  "notes.edit": "Bearbeiten",
+  "notes.edited": "bearbeitet",
   "tasks.standalone": "Eigenständig",
   "tasks.deleteHint": "Notizen und Links bleiben erhalten.",
 
