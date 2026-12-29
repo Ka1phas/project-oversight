@@ -13,8 +13,9 @@ import {
   useDeleteCalendarConnection,
   useDiscoverCalendars,
   useSaveCalendarConnection,
+  useSyncCalendar,
 } from "@/api/queries";
-import type { CalendarInfoOut } from "@/api/queries";
+import type { CalendarInfoOut, SyncReportOut } from "@/api/queries";
 import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useT } from "@/i18n/locale";
 import type { MessageKey } from "@/i18n/dictionaries";
@@ -25,6 +26,7 @@ const errorKeyByCode: Record<string, MessageKey> = {
   discovery_failed: "errors.discoveryFailed",
   no_calendars: "errors.noCalendars",
   credential_key_missing: "errors.credentialKeyMissing",
+  no_connection: "errors.noConnection",
 };
 
 export const CalendarConnection = () => {
@@ -33,12 +35,14 @@ export const CalendarConnection = () => {
   const discover = useDiscoverCalendars();
   const save = useSaveCalendarConnection();
   const disconnect = useDeleteCalendarConnection();
+  const sync = useSyncCalendar();
 
   const [username, setUsername] = useState("");
   const [password, setPassword] = useState("");
   const [calendars, setCalendars] = useState<CalendarInfoOut[] | null>(null);
   const [selectedUrl, setSelectedUrl] = useState("");
   const [error, setError] = useState<string | null>(null);
+  const [report, setReport] = useState<SyncReportOut | null>(null);
 
   const errorText = (cause: unknown): string => {
     const code = cause instanceof Error ? cause.message : "";
@@ -94,6 +98,18 @@ export const CalendarConnection = () => {
     }
   };
 
+  // Phase 3b: push scheduled tasks to the connected calendar. The client sends
+  // its JS getTimezoneOffset() so all-day plannings land on the local day.
+  const runSync = async () => {
+    setError(null);
+    setReport(null);
+    try {
+      setReport(await sync.mutateAsync(new Date().getTimezoneOffset()));
+    } catch (cause) {
+      setError(errorText(cause));
+    }
+  };
+
   if (connection.isPending) {
     return <p className="text-sm text-gray-400">{t("common.loading")}</p>;
   }
@@ -108,7 +124,15 @@ export const CalendarConnection = () => {
             ? connection.data.calendar_displayname
             : connection.data.calendar_url}
         </p>
-        <div>
+        <div className="flex flex-wrap gap-2">
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={sync.isPending}
+            onClick={() => void runSync()}
+          >
+            {sync.isPending ? t("calendar.syncRunning") : t("calendar.syncNow")}
+          </button>
           <button
             type="button"
             className={secondaryButtonClass}
@@ -118,6 +142,25 @@ export const CalendarConnection = () => {
             {t("calendar.disconnect")}
           </button>
         </div>
+        {report !== null && (
+          <div className="rounded-md bg-gray-50 p-3 text-sm dark:bg-gray-800">
+            <p className="font-medium text-gray-800 dark:text-gray-100">{t("calendar.syncResult")}</p>
+            <p className="mt-1 text-gray-600 dark:text-gray-300">
+              {report.created} {t("calendar.syncCreated")} · {report.updated}{" "}
+              {t("calendar.syncUpdated")} · {report.unchanged} {t("calendar.syncUnchanged")} ·{" "}
+              {report.deleted} {t("calendar.syncDeleted")} · {report.failed} {t("calendar.syncFailed")}
+            </p>
+            {report.errors.length > 0 && (
+              <ul className="mt-1 text-xs text-red-600 dark:text-red-400">
+                {report.errors.map((syncError) => (
+                  <li key={syncError.task_id}>
+                    {syncError.title} ({syncError.code})
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
       </div>
     );
   }

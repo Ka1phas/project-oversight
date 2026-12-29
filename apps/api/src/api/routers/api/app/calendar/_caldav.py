@@ -155,3 +155,118 @@ async def probe_calendar(
         transport=transport,
     ) as client:
         await _propfind(client, calendar_url, _CALENDARS_BODY, "0")
+
+
+def event_url(calendar_url: str, uid: str) -> str:
+    """The URL of one event resource inside the calendar collection."""
+    return f"{calendar_url.rstrip('/')}/{uid}.ics"
+
+
+async def put_event(
+    username: str,
+    password: str,
+    calendar_url: str,
+    uid: str,
+    ics: bytes,
+    *,
+    etag: str | None = None,
+    overwrite: bool = False,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str:
+    """Create or replace one VEVENT; returns the new etag from the response.
+
+    With ``etag`` the PUT carries ``If-Match`` (update of a known event); without
+    it ``If-None-Match: *`` (create — never clobber an existing resource), unless
+    ``overwrite`` sends no condition at all (the retry path after an etag
+    conflict, e.g. an event deleted externally — the app is the master).
+    Raises :class:`CaldavError` with code ``etag_conflict`` on 412/409 so the
+    caller can retry with ``overwrite=True``, ``invalid_credentials`` on 401,
+    and ``connection_failed`` otherwise.
+    """
+    headers = {"Content-Type": "text/calendar; charset=utf-8"}
+    if etag is not None:
+        headers["If-Match"] = etag
+    elif not overwrite:
+        headers["If-None-Match"] = "*"
+    async with httpx.AsyncClient(
+        auth=(username, password),
+        follow_redirects=True,
+        timeout=_TIMEOUT_SECONDS,
+        transport=transport,
+    ) as client:
+        try:
+            response = await client.put(event_url(calendar_url, uid), content=ics, headers=headers)
+        except httpx.HTTPError as cause:
+            raise CaldavError("connection_failed") from cause
+    if response.status_code == 401:
+        raise CaldavError("invalid_credentials")
+    if response.status_code in (409, 412) or (response.status_code == 404 and etag is not None):
+        raise CaldavError("etag_conflict")
+    if response.status_code >= 400:
+        raise CaldavError("connection_failed")
+    new_etag = response.headers.get("ETag")
+    if new_etag is None:
+        raise CaldavError("connection_failed")
+    return new_etag
+
+
+async def get_event_etag(
+    username: str,
+    password: str,
+    calendar_url: str,
+    uid: str,
+    *,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> str | None:
+    """The current etag of an event, ``None`` when it does not exist.
+
+    Used to verify locally-unchanged tasks before skipping them: the app is the
+    master, so an event changed or deleted externally must be re-pushed. An
+    empty string means the server sent no ETag (treated as «changed»).
+    """
+    async with httpx.AsyncClient(
+        auth=(username, password),
+        follow_redirects=True,
+        timeout=_TIMEOUT_SECONDS,
+        transport=transport,
+    ) as client:
+        try:
+            response = await client.get(event_url(calendar_url, uid))
+        except httpx.HTTPError as cause:
+            raise CaldavError("connection_failed") from cause
+    if response.status_code == 401:
+        raise CaldavError("invalid_credentials")
+    if response.status_code == 404:
+        return None
+    if response.status_code >= 400:
+        raise CaldavError("connection_failed")
+    return response.headers.get("ETag") or ""
+
+
+async def delete_event(
+    username: str,
+    password: str,
+    calendar_url: str,
+    uid: str,
+    *,
+    etag: str | None = None,
+    transport: httpx.AsyncBaseTransport | None = None,
+) -> None:
+    """Delete one VEVENT. A missing event (404/412) is not an error — it is gone."""
+    headers = {"If-Match": etag} if etag is not None else {}
+    async with httpx.AsyncClient(
+        auth=(username, password),
+        follow_redirects=True,
+        timeout=_TIMEOUT_SECONDS,
+        transport=transport,
+    ) as client:
+        try:
+            response = await client.delete(event_url(calendar_url, uid), headers=headers)
+        except httpx.HTTPError as cause:
+            raise CaldavError("connection_failed") from cause
+    if response.status_code == 401:
+        raise CaldavError("invalid_credentials")
+    if response.status_code in (404, 412):
+        return
+    if response.status_code >= 400:
+        raise CaldavError("connection_failed")

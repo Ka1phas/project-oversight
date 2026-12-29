@@ -132,6 +132,49 @@ async def list_all_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task
     return result.scalars().all()
 
 
+async def list_syncable_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
+    """Tasks the phase-3b push sync sends to CalDAV: open, scheduled, no series.
+
+    Series are excluded in v1 per the design review — both templates
+    (``recurrence_rule_id``) and their instances (``recurrence_parent_id``).
+    """
+    stmt = (
+        select(Task)
+        .where(
+            Task.owner_id == owner_id,
+            Task.status != "done",
+            Task.scheduled_at.is_not(None),
+            Task.recurrence_rule_id.is_(None),
+            Task.recurrence_parent_id.is_(None),
+        )
+        .order_by(Task.created_at)
+    )
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def list_synced_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
+    """Tasks carrying a CalDAV event identity — candidates for event deletion."""
+    stmt = (
+        select(Task)
+        .where(Task.owner_id == owner_id, Task.calendar_event_uid.is_not(None))
+        .order_by(Task.created_at)
+    )
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def save_sync_state(session: AsyncSession, task: Task) -> Task:
+    """Persist the calendar_* columns WITHOUT touching ``updated_at``.
+
+    ``calendar_synced_at`` stores the task's ``updated_at`` at push time; bumping
+    ``updated_at`` here would make every task look dirty on the next sync.
+    """
+    await session.commit()
+    await session.refresh(task)
+    return task
+
+
 async def get_task(session: AsyncSession, owner_id: UUID, task_id: UUID) -> Task | None:
     result = await session.execute(
         select(Task).where(Task.id == task_id, Task.owner_id == owner_id)

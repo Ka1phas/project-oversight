@@ -1370,6 +1370,71 @@
         "title": "StatsOut",
         "type": "object"
       },
+      "SyncErrorOut": {
+        "properties": {
+          "code": {
+            "title": "Code",
+            "type": "string"
+          },
+          "task_id": {
+            "format": "uuid",
+            "title": "Task Id",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "task_id",
+          "title",
+          "code"
+        ],
+        "title": "SyncErrorOut",
+        "type": "object"
+      },
+      "SyncReportOut": {
+        "properties": {
+          "created": {
+            "title": "Created",
+            "type": "integer"
+          },
+          "deleted": {
+            "title": "Deleted",
+            "type": "integer"
+          },
+          "errors": {
+            "items": {
+              "$ref": "#/components/schemas/SyncErrorOut"
+            },
+            "title": "Errors",
+            "type": "array"
+          },
+          "failed": {
+            "title": "Failed",
+            "type": "integer"
+          },
+          "unchanged": {
+            "title": "Unchanged",
+            "type": "integer"
+          },
+          "updated": {
+            "title": "Updated",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "created",
+          "updated",
+          "unchanged",
+          "deleted",
+          "failed",
+          "errors"
+        ],
+        "title": "SyncReportOut",
+        "type": "object"
+      },
       "TaskCreate": {
         "properties": {
           "category_id": {
@@ -2199,6 +2264,49 @@
           }
         },
         "summary": "List the account's calendars",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/api/calendar/sync": {
+      "post": {
+        "operationId": "sync_calendar",
+        "parameters": [
+          {
+            "in": "query",
+            "name": "utc_offset",
+            "required": false,
+            "schema": {
+              "default": 0,
+              "title": "Utc Offset",
+              "type": "integer"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/SyncReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Push scheduled tasks to the connected calendar",
         "tags": [
           "calendar"
         ]
