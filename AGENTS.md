@@ -50,5 +50,11 @@ A change is done only when all of this holds:
 
 - Do not push directly to `main`; work on a branch and open a pull request. **Exception:** docs-only changes — files under `docs/`, this `AGENTS.md`, `README.md` — may be committed and pushed directly to `main`.
 - An agent merges a pull request only after the human explicitly approved that pull request.
+- The GitHub App connection is read-only (every API write answers `403 Resource not accessible by integration`), so the agent cannot open or merge pull requests through the API. The standing workflow for code changes:
+  1. The agent implements on a branch, runs the definition of done, commits and pushes the branch, and supplies the PR title and body.
+  2. The human opens the PR via the compare link: `https://github.com/<owner>/<repo>/compare/main...<branch>?expand=1`.
+  3. The human reviews — including the visual UI check — and gives merge approval in chat.
+  4. On approval the agent merges locally (`git merge --no-ff`), pushes `main` (GitHub then marks the PR as merged automatically), deletes the branch locally and remotely, and returns to `main`.
+  If the app ever gains write permissions, steps 2–4 move to the API.
 - Third-party code stays exactly pinned: `bun.lock` and `uv.lock` are committed, and lockfile or hash checks are never weakened. GitHub Actions (once CI exists) are pinned by full commit SHA with the version in a comment, e.g. `uses: actions/checkout@<40 chars>  # v4` — look the SHA up in the action's repository, never from memory.
 - PR descriptions state the problem and why it matters first, then the solution; full sentences rather than keyword chains; say openly what was not tested.
