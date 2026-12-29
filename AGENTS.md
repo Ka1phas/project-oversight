@@ -27,3 +27,28 @@ If the `docstral` MCP server is available, use it: it is highly recommended. It 
 - `install-all` runs the bun version that `packageManager` in `package.json` pins, and downloads it when another one is on PATH. Keep that pin, and do not install another bun.
 - Install with `install-all` and `tools/uv.sh`, not a bare `bun install` or `uv sync`: the wrapper sets up the package indexes, and `uv sync` without `--all-packages` leaves workspace members out.
 - `.env` is generated from the installed capabilities and is not committed. A setting that your own code reads is declared in `.env.example`, which says how.
+
+## Definition of done
+
+A change is done only when all of this holds:
+
+- New or changed behavior is covered by tests: pytest for the API (`apps/api/tests/`), `bun test` for the web. Run the affected suites, not necessarily everything.
+- `bun run check` passes.
+- Affected docs are updated in the same change — `docs/DESIGN.md` when the spec changes, this file when the conventions change.
+- UI changes got a visual check in the browser on desktop and mobile, light and dark. The agent cannot see the browser: ask the human to look and confirm.
+- What could not be tested locally is stated openly in the commit or PR description.
+
+## Generated files — never edit by hand
+
+- `uv.lock` — regenerate with `bun run lock`.
+- `apps/api/openapi.json` — regenerate with `bunx nx run api:gen-openapi`.
+- `apps/web/src/api/generated/` — regenerate with `bunx nx run fastapi-tanstack-start:gen-types` (run `api:gen-openapi` first).
+- `apps/web/src/routeTree.gen.ts` — regenerate with `bunx nx run web:gen-routes` (gitignored).
+- `.github/workflows/` (once CI exists) — change only with explicit approval, and never weaken an existing check.
+
+## Working together
+
+- Do not push directly to `main`; work on a branch and open a pull request. **Exception:** docs-only changes — files under `docs/`, this `AGENTS.md`, `README.md` — may be committed and pushed directly to `main`.
+- An agent merges a pull request only after the human explicitly approved that pull request.
+- Third-party code stays exactly pinned: `bun.lock` and `uv.lock` are committed, and lockfile or hash checks are never weakened. GitHub Actions (once CI exists) are pinned by full commit SHA with the version in a comment, e.g. `uses: actions/checkout@<40 chars>  # v4` — look the SHA up in the action's repository, never from memory.
+- PR descriptions state the problem and why it matters first, then the solution; full sentences rather than keyword chains; say openly what was not tested.
