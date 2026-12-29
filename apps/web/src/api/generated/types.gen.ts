@@ -5,6 +5,20 @@ export type ClientOptions = {
 };
 
 /**
+ * CalendarInfoOut
+ */
+export type CalendarInfoOut = {
+    /**
+     * Displayname
+     */
+    displayname: string;
+    /**
+     * Url
+     */
+    url: string;
+};
+
+/**
  * CategoryCreate
  */
 export type CategoryCreate = {
@@ -60,6 +74,64 @@ export type CategoryPatch = {
 export type CompleteOut = {
     spawned: TaskOut | null;
     task: TaskOut;
+};
+
+/**
+ * ConnectionIn
+ */
+export type ConnectionIn = {
+    /**
+     * Calendar Displayname
+     */
+    calendar_displayname?: string;
+    /**
+     * Calendar Url
+     */
+    calendar_url: string;
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Username
+     */
+    username: string;
+};
+
+/**
+ * ConnectionOut
+ */
+export type ConnectionOut = {
+    /**
+     * Calendar Displayname
+     */
+    calendar_displayname?: string | null;
+    /**
+     * Calendar Url
+     */
+    calendar_url?: string | null;
+    /**
+     * Configured
+     */
+    configured: boolean;
+    /**
+     * Username
+     */
+    username?: string | null;
+};
+
+/**
+ * CredentialsIn
+ */
+export type CredentialsIn = {
+    /**
+     * Password
+     */
+    password: string;
+    /**
+     * Username
+     */
+    username: string;
 };
 
 /**
@@ -962,6 +1034,90 @@ export type GetCalendarResponses = {
 };
 
 export type GetCalendarResponse = GetCalendarResponses[keyof GetCalendarResponses];
+
+export type DeleteCalendarConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/connection';
+};
+
+export type DeleteCalendarConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteCalendarConnectionResponse = DeleteCalendarConnectionResponses[keyof DeleteCalendarConnectionResponses];
+
+export type GetCalendarConnectionData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/connection';
+};
+
+export type GetCalendarConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionOut;
+};
+
+export type GetCalendarConnectionResponse = GetCalendarConnectionResponses[keyof GetCalendarConnectionResponses];
+
+export type SaveCalendarConnectionData = {
+    body: ConnectionIn;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/connection';
+};
+
+export type SaveCalendarConnectionErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type SaveCalendarConnectionError = SaveCalendarConnectionErrors[keyof SaveCalendarConnectionErrors];
+
+export type SaveCalendarConnectionResponses = {
+    /**
+     * Successful Response
+     */
+    200: ConnectionOut;
+};
+
+export type SaveCalendarConnectionResponse = SaveCalendarConnectionResponses[keyof SaveCalendarConnectionResponses];
+
+export type DiscoverCalendarsData = {
+    body: CredentialsIn;
+    path?: never;
+    query?: never;
+    url: '/api/calendar/connection/discover';
+};
+
+export type DiscoverCalendarsErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DiscoverCalendarsError = DiscoverCalendarsErrors[keyof DiscoverCalendarsErrors];
+
+export type DiscoverCalendarsResponses = {
+    /**
+     * Response Discover Calendars
+     *
+     * Successful Response
+     */
+    200: Array<CalendarInfoOut>;
+};
+
+export type DiscoverCalendarsResponse = DiscoverCalendarsResponses[keyof DiscoverCalendarsResponses];
 
 export type ListCategoriesData = {
     body?: never;

@@ -1,6 +1,24 @@
 {
   "components": {
     "schemas": {
+      "CalendarInfoOut": {
+        "properties": {
+          "displayname": {
+            "title": "Displayname",
+            "type": "string"
+          },
+          "url": {
+            "title": "Url",
+            "type": "string"
+          }
+        },
+        "required": [
+          "url",
+          "displayname"
+        ],
+        "title": "CalendarInfoOut",
+        "type": "object"
+      },
       "CategoryCreate": {
         "properties": {
           "color": {
@@ -104,6 +122,109 @@
           "spawned"
         ],
         "title": "CompleteOut",
+        "type": "object"
+      },
+      "ConnectionIn": {
+        "properties": {
+          "calendar_displayname": {
+            "default": "",
+            "maxLength": 200,
+            "title": "Calendar Displayname",
+            "type": "string"
+          },
+          "calendar_url": {
+            "maxLength": 500,
+            "minLength": 1,
+            "title": "Calendar Url",
+            "type": "string"
+          },
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password",
+          "calendar_url"
+        ],
+        "title": "ConnectionIn",
+        "type": "object"
+      },
+      "ConnectionOut": {
+        "properties": {
+          "calendar_displayname": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Displayname"
+          },
+          "calendar_url": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Calendar Url"
+          },
+          "configured": {
+            "title": "Configured",
+            "type": "boolean"
+          },
+          "username": {
+            "anyOf": [
+              {
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Username"
+          }
+        },
+        "required": [
+          "configured"
+        ],
+        "title": "ConnectionOut",
+        "type": "object"
+      },
+      "CredentialsIn": {
+        "properties": {
+          "password": {
+            "maxLength": 200,
+            "minLength": 1,
+            "title": "Password",
+            "type": "string"
+          },
+          "username": {
+            "maxLength": 320,
+            "minLength": 1,
+            "title": "Username",
+            "type": "string"
+          }
+        },
+        "required": [
+          "username",
+          "password"
+        ],
+        "title": "CredentialsIn",
         "type": "object"
       },
       "DependencyStatus": {
@@ -1959,6 +2080,125 @@
           }
         },
         "summary": "Tasks scheduled or due within a date range",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/api/calendar/connection": {
+      "delete": {
+        "operationId": "delete_calendar_connection",
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          }
+        },
+        "summary": "Remove the CalDAV connection",
+        "tags": [
+          "calendar"
+        ]
+      },
+      "get": {
+        "operationId": "get_calendar_connection",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "CalDAV connection status",
+        "tags": [
+          "calendar"
+        ]
+      },
+      "post": {
+        "description": "Verify the credentials against the chosen calendar, then store the connection.",
+        "operationId": "save_calendar_connection",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/ConnectionIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ConnectionOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Save the CalDAV connection",
+        "tags": [
+          "calendar"
+        ]
+      }
+    },
+    "/api/calendar/connection/discover": {
+      "post": {
+        "description": "Validate the credentials against the CalDAV server and list its calendars.\n\nNothing is stored; the password is used transiently for this request only.",
+        "operationId": "discover_calendars",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/CredentialsIn"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/CalendarInfoOut"
+                  },
+                  "title": "Response Discover Calendars",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "List the account's calendars",
         "tags": [
           "calendar"
         ]

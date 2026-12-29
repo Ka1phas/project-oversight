@@ -5,6 +5,7 @@ import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
 import { categoriesQuery, useCreateCategory, useDeleteCategory, useExportData } from "@/api/queries";
+import { CalendarConnection } from "@/components/calendar-connection";
 import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { locales } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/locale";
@@ -119,6 +120,12 @@ const SettingsPage = () => {
           ))}
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.themeHint")}</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("settings.calendar")}</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.calendarHint")}</p>
+        <CalendarConnection />
       </section>
 
       <section className="flex flex-col gap-3">

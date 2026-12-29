@@ -193,11 +193,29 @@ export const en = {
   "settings.export": "Data export",
   "settings.exportHint": "Download all your data — projects, tasks, notes, habits and images — as a JSON backup.",
   "settings.exportButton": "Download backup",
+  "settings.calendar": "Apple Calendar",
+  "settings.calendarHint": "Connect an iCloud calendar. Scheduled tasks can then be pushed to it — the sync button follows in the next step.",
+
+  "calendar.appleId": "Apple ID",
+  "calendar.password": "App-specific password",
+  "calendar.passwordHint": "Create one at appleid.apple.com. It is stored encrypted, never in plaintext.",
+  "calendar.discover": "Find calendars",
+  "calendar.chooseCalendar": "Choose a calendar",
+  "calendar.saveConnection": "Save connection",
+  "calendar.disconnect": "Disconnect",
+  "calendar.connectedAs": "Connected as",
+  "calendar.noCalendars": "No calendars found on this account.",
+  "calendar.discoverFirst": "Find your calendars first, then choose one.",
 
   "errors.loadFailed": "Could not load. Is the API running?",
   "errors.saveFailed": "Could not save.",
   "errors.notFound": "Not found.",
   "errors.retry": "Retry",
+  "errors.invalidCredentials": "Apple ID or app-specific password was rejected.",
+  "errors.connectionFailed": "Could not reach the CalDAV server.",
+  "errors.discoveryFailed": "Could not read the account's calendars.",
+  "errors.noCalendars": "This account has no calendars.",
+  "errors.credentialKeyMissing": "The server has no credential key configured (CALDAV_CREDENTIAL_KEY).",
 } as const;
 
 export type MessageKey = keyof typeof en;
@@ -390,11 +408,29 @@ export const de: Record<MessageKey, string> = {
   "settings.export": "Datenexport",
   "settings.exportHint": "Lade alle deine Daten — Projekte, Aufgaben, Notizen, Gewohnheiten und Bilder — als JSON-Backup herunter.",
   "settings.exportButton": "Backup herunterladen",
+  "settings.calendar": "Apple Kalender",
+  "settings.calendarHint": "Verbinde einen iCloud-Kalender. Geplante Aufgaben können dann dorthin übertragen werden — der Sync-Button folgt im nächsten Schritt.",
+
+  "calendar.appleId": "Apple ID",
+  "calendar.password": "App-spezifisches Passwort",
+  "calendar.passwordHint": "Erstelle eines unter appleid.apple.com. Es wird verschlüsselt gespeichert, nie im Klartext.",
+  "calendar.discover": "Kalender suchen",
+  "calendar.chooseCalendar": "Kalender auswählen",
+  "calendar.saveConnection": "Verbindung speichern",
+  "calendar.disconnect": "Trennen",
+  "calendar.connectedAs": "Verbunden als",
+  "calendar.noCalendars": "Keine Kalender in diesem Account gefunden.",
+  "calendar.discoverFirst": "Suche zuerst deine Kalender und wähle dann einen aus.",
 
   "errors.loadFailed": "Laden fehlgeschlagen. Läuft die API?",
   "errors.saveFailed": "Speichern fehlgeschlagen.",
   "errors.notFound": "Nicht gefunden.",
   "errors.retry": "Erneut versuchen",
+  "errors.invalidCredentials": "Apple ID oder app-spezifisches Passwort wurde abgelehnt.",
+  "errors.connectionFailed": "Der CalDAV-Server ist nicht erreichbar.",
+  "errors.discoveryFailed": "Die Kalender des Accounts konnten nicht gelesen werden.",
+  "errors.noCalendars": "Dieser Account hat keine Kalender.",
+  "errors.credentialKeyMissing": "Dem Server fehlt der Credential-Schlüssel (CALDAV_CREDENTIAL_KEY).",
 };
 
 export const dictionaries: Record<Locale, Record<MessageKey, string>> = { en, de };
