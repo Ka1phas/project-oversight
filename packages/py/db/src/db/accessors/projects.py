@@ -52,6 +52,14 @@ async def search_projects(
     return result.scalars().all()
 
 
+async def list_all_projects(session: AsyncSession, owner_id: UUID) -> Sequence[Project]:
+    """Every project incl. archived, unpaginated — for the data export (phase 2.5 R8)."""
+    result = await session.execute(
+        select(Project).where(Project.owner_id == owner_id).order_by(Project.created_at)
+    )
+    return result.scalars().all()
+
+
 async def get_project(session: AsyncSession, owner_id: UUID, project_id: UUID) -> Project | None:
     result = await session.execute(
         select(Project).where(Project.id == project_id, Project.owner_id == owner_id)

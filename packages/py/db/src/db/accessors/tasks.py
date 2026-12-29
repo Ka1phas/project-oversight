@@ -124,6 +124,14 @@ async def next_position(session: AsyncSession, owner_id: UUID, status: str) -> f
     return float(result.one()[0]) + 1.0
 
 
+async def list_all_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
+    """Every task incl. series templates, unpaginated — for the data export (phase 2.5 R8)."""
+    result = await session.execute(
+        select(Task).where(Task.owner_id == owner_id).order_by(Task.created_at)
+    )
+    return result.scalars().all()
+
+
 async def get_task(session: AsyncSession, owner_id: UUID, task_id: UUID) -> Task | None:
     result = await session.execute(
         select(Task).where(Task.id == task_id, Task.owner_id == owner_id)

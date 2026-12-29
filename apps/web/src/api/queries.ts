@@ -26,6 +26,7 @@ import {
   deleteNote,
   deleteProject,
   deleteTask,
+  exportData,
   getCalendar,
   getHabitStats,
   getMe,
@@ -67,6 +68,10 @@ import type {
   TaskPatch,
 } from "./generated/types.gen";
 import { unwrap } from "./unwrap";
+import {
+  deleteProjectImage as deleteProjectImageRequest,
+  uploadProjectImage as uploadProjectImageRequest,
+} from "@/lib/images";
 
 export type {
   CategoryOut,
@@ -234,6 +239,30 @@ export const useDeleteProject = () => {
     onSuccess: () => invalidate(keys.projects, keys.tasks, keys.calendar),
   });
 };
+
+/** Phase 2.5 R10: raw-byte image upload/delete go through fetch (see lib/images). */
+export const useUploadProjectImage = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ projectId, blob }: { projectId: string; blob: Blob }) =>
+      uploadProjectImageRequest(projectId, blob),
+    onSuccess: () => invalidate(keys.projects),
+  });
+};
+
+export const useDeleteProjectImage = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: (projectId: string) => deleteProjectImageRequest(projectId),
+    onSuccess: () => invalidate(keys.projects),
+  });
+};
+
+/** Phase 2.5 R8: the full JSON backup; the caller turns it into a download. */
+export const useExportData = () =>
+  useMutation({
+    mutationFn: () => unwrap(exportData({ throwOnError: true })),
+  });
 
 export const useCreateCategory = () => {
   const invalidate = useInvalidate();

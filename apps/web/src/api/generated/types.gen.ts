@@ -453,6 +453,10 @@ export type ProjectOut = {
      */
     description: string | null;
     /**
+     * Has Image
+     */
+    has_image: boolean;
+    /**
      * Id
      */
     id: string;
@@ -1109,6 +1113,26 @@ export type UpdateCategoryResponses = {
 };
 
 export type UpdateCategoryResponse = UpdateCategoryResponses[keyof UpdateCategoryResponses];
+
+export type ExportDataData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/export';
+};
+
+export type ExportDataResponses = {
+    /**
+     * Response Export Data
+     *
+     * Successful Response
+     */
+    200: {
+        [key: string]: unknown;
+    };
+};
+
+export type ExportDataResponse = ExportDataResponses[keyof ExportDataResponses];
 
 export type DeleteHabitEntryData = {
     body?: never;
@@ -1811,6 +1835,94 @@ export type UpdateProjectResponses = {
 };
 
 export type UpdateProjectResponse = UpdateProjectResponses[keyof UpdateProjectResponses];
+
+export type DeleteProjectImageData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/image';
+};
+
+export type DeleteProjectImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type DeleteProjectImageError = DeleteProjectImageErrors[keyof DeleteProjectImageErrors];
+
+export type DeleteProjectImageResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type DeleteProjectImageResponse = DeleteProjectImageResponses[keyof DeleteProjectImageResponses];
+
+export type GetProjectImageData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/image';
+};
+
+export type GetProjectImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type GetProjectImageError = GetProjectImageErrors[keyof GetProjectImageErrors];
+
+export type GetProjectImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: unknown;
+};
+
+export type UploadProjectImageData = {
+    body?: never;
+    path: {
+        /**
+         * Project Id
+         */
+        project_id: string;
+    };
+    query?: never;
+    url: '/api/projects/{project_id}/image';
+};
+
+export type UploadProjectImageErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type UploadProjectImageError = UploadProjectImageErrors[keyof UploadProjectImageErrors];
+
+export type UploadProjectImageResponses = {
+    /**
+     * Successful Response
+     */
+    200: ProjectOut;
+};
+
+export type UploadProjectImageResponse = UploadProjectImageResponses[keyof UploadProjectImageResponses];
 
 export type ListProjectNotesData = {
     body?: never;

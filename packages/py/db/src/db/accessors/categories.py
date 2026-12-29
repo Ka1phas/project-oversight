@@ -27,6 +27,14 @@ async def list_categories(
     return result.scalars().all()
 
 
+async def list_all_categories(session: AsyncSession, owner_id: UUID) -> Sequence[Category]:
+    """Every category, unpaginated — for the data export (phase 2.5 R8)."""
+    result = await session.execute(
+        select(Category).where(Category.owner_id == owner_id).order_by(Category.name)
+    )
+    return result.scalars().all()
+
+
 async def get_category(session: AsyncSession, owner_id: UUID, category_id: UUID) -> Category | None:
     result = await session.execute(
         select(Category).where(Category.id == category_id, Category.owner_id == owner_id)

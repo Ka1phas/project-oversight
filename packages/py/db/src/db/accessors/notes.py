@@ -45,6 +45,14 @@ async def search_notes(
     return result.scalars().all()
 
 
+async def list_all_notes(session: AsyncSession, owner_id: UUID) -> Sequence[Note]:
+    """Every note, unpaginated — for the data export (phase 2.5 R8)."""
+    result = await session.execute(
+        select(Note).where(Note.owner_id == owner_id).order_by(Note.created_at)
+    )
+    return result.scalars().all()
+
+
 async def get_note(session: AsyncSession, owner_id: UUID, note_id: UUID) -> Note | None:
     result = await session.execute(
         select(Note).where(Note.id == note_id, Note.owner_id == owner_id)

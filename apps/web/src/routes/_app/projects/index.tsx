@@ -10,6 +10,7 @@ import { CategoryBadge } from "@/components/category-badge";
 import { ProjectForm } from "@/components/project-form";
 import { ErrorNote, buttonClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
+import { projectImageUrl } from "@/lib/images";
 import { groupProjectsByCategory } from "@/lib/projects";
 
 const ProjectsPage = () => {
@@ -43,6 +44,13 @@ const ProjectsPage = () => {
         params={{ projectId: project.id }}
         className="flex flex-col gap-2 rounded-lg border border-gray-200 bg-white p-4 shadow-sm transition hover:border-indigo-300 hover:shadow dark:border-gray-700 dark:bg-gray-900"
       >
+        {project.has_image && (
+          <img
+            src={projectImageUrl(project.id)}
+            alt=""
+            className="h-32 w-full rounded-md object-cover"
+          />
+        )}
         <div className="flex items-start justify-between gap-2">
           <h2 className="font-medium text-gray-900 dark:text-gray-100">{project.name}</h2>
           <span

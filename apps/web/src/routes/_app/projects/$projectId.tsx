@@ -29,6 +29,7 @@ import { ProjectForm } from "@/components/project-form";
 import { TaskDetail } from "@/components/task-detail";
 import { ErrorNote, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useT } from "@/i18n/locale";
+import { projectImageUrl } from "@/lib/images";
 
 const ProjectPage = () => {
   const { projectId } = Route.useParams();
@@ -150,6 +151,14 @@ const ProjectPage = () => {
           </button>
         </div>
       </div>
+
+      {data.has_image && (
+        <img
+          src={projectImageUrl(projectId)}
+          alt={data.name}
+          className="max-h-64 w-full rounded-lg object-cover"
+        />
+      )}
 
       <KanbanBoard
         tasks={tasks.data ?? []}
