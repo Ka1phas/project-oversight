@@ -16,6 +16,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from db.models.habit_entries import HabitEntry
+from db.models.habits import Habit
 
 
 async def list_entries(
@@ -31,6 +32,18 @@ async def list_entries(
     if to_date is not None:
         stmt = stmt.where(HabitEntry.entry_date <= to_date)
     stmt = stmt.order_by(HabitEntry.entry_date)
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
+async def list_all_entries(session: AsyncSession, owner_id: UUID) -> Sequence[HabitEntry]:
+    """Every entry of the owner's habits, unpaginated — for the data export (phase 2.5 R8)."""
+    stmt = (
+        select(HabitEntry)
+        .join(Habit, HabitEntry.habit_id == Habit.id)
+        .where(Habit.owner_id == owner_id)
+        .order_by(HabitEntry.entry_date)
+    )
     result = await session.execute(stmt)
     return result.scalars().all()
 

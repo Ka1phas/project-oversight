@@ -1,12 +1,20 @@
-/** The project create/edit modal. */
+/** The project create/edit modal, with the project image (phase 2.5 R10). */
 
 import { useQuery } from "@tanstack/react-query";
 import { useEffect, useState } from "react";
 
-import { categoriesQuery, projectStatuses, useCreateProject, useUpdateProject } from "@/api/queries";
+import {
+  categoriesQuery,
+  projectStatuses,
+  useCreateProject,
+  useDeleteProjectImage,
+  useUpdateProject,
+  useUploadProjectImage,
+} from "@/api/queries";
 import type { ProjectOut, ProjectStatus } from "@/api/queries";
 import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useT } from "@/i18n/locale";
+import { downscaleImage, projectImageUrl } from "@/lib/images";
 
 export const ProjectForm = ({
   project,
@@ -20,6 +28,8 @@ export const ProjectForm = ({
   const categories = useQuery(categoriesQuery);
   const createProject = useCreateProject();
   const updateProject = useUpdateProject();
+  const uploadImage = useUploadProjectImage();
+  const deleteImage = useDeleteProjectImage();
 
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
@@ -27,6 +37,11 @@ export const ProjectForm = ({
   const [categoryId, setCategoryId] = useState("");
   const [color, setColor] = useState("#6366f1");
   const [error, setError] = useState<string | null>(null);
+
+  // Image state: a chosen file is downscaled immediately; the blob uploads on save.
+  const [pendingImage, setPendingImage] = useState<Blob | null>(null);
+  const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageBusy, setImageBusy] = useState(false);
 
   useEffect(() => {
     if (project !== undefined) {
@@ -37,6 +52,58 @@ export const ProjectForm = ({
       setColor(project.color ?? "#6366f1");
     }
   }, [project]);
+
+  const imageErrorText = (cause: unknown): string => {
+    const code = cause instanceof Error ? cause.message : "";
+    if (code === "unsupported_image_type") {
+      return t("projects.imageUnsupported");
+    }
+    if (code === "image_too_large") {
+      return t("projects.imageTooLarge");
+    }
+    return t("projects.imageFailed");
+  };
+
+  const onImageChosen = async (file: File | undefined) => {
+    if (file === undefined) {
+      return;
+    }
+    setError(null);
+    setImageBusy(true);
+    try {
+      const blob = await downscaleImage(file);
+      setPendingImage(blob);
+      setPreviewUrl((previous) => {
+        if (previous !== null) {
+          URL.revokeObjectURL(previous);
+        }
+        return URL.createObjectURL(blob);
+      });
+    } catch (cause) {
+      setError(imageErrorText(cause));
+    } finally {
+      setImageBusy(false);
+    }
+  };
+
+  const removeImage = async () => {
+    if (project === undefined) {
+      return;
+    }
+    setError(null);
+    try {
+      await deleteImage.mutateAsync(project.id);
+      setPendingImage(null);
+      setPreviewUrl((previous) => {
+        if (previous !== null) {
+          URL.revokeObjectURL(previous);
+        }
+        return null;
+      });
+    } catch (cause) {
+      setError(imageErrorText(cause));
+    }
+  };
 
   const save = async () => {
     if (name.trim() === "") {
@@ -51,16 +118,23 @@ export const ProjectForm = ({
       color,
     };
     try {
+      let projectId = project?.id;
       if (project === undefined) {
-        await createProject.mutateAsync(body);
+        const created = await createProject.mutateAsync(body);
+        projectId = created.id;
       } else {
         await updateProject.mutateAsync({ id: project.id, body });
+      }
+      if (pendingImage !== null && projectId !== undefined) {
+        await uploadImage.mutateAsync({ projectId, blob: pendingImage });
       }
       onClose();
     } catch (cause) {
       setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
     }
   };
+
+  const shownImage = previewUrl ?? (project?.has_image === true ? projectImageUrl(project.id) : null);
 
   return (
     <Modal title={project === undefined ? t("projects.new") : t("common.edit")} onClose={onClose}>
@@ -116,6 +190,34 @@ export const ProjectForm = ({
             onChange={(event) => setColor(event.target.value)}
           />
         </Field>
+        <Field label={t("projects.image")}>
+          <div className="flex flex-col gap-2">
+            {shownImage !== null && (
+              <img src={shownImage} alt="" className="h-24 w-24 rounded-md object-cover" />
+            )}
+            <div className="flex flex-wrap items-center gap-2">
+              <input
+                type="file"
+                accept="image/jpeg,image/png,image/webp"
+                disabled={imageBusy}
+                onChange={(event) => void onImageChosen(event.target.files?.[0])}
+                className="text-sm text-gray-600 dark:text-gray-300"
+                aria-label={t("projects.image")}
+              />
+              {project?.has_image === true && previewUrl === null && (
+                <button
+                  type="button"
+                  className={secondaryButtonClass}
+                  disabled={deleteImage.isPending}
+                  onClick={() => void removeImage()}
+                >
+                  {t("projects.removeImage")}
+                </button>
+              )}
+            </div>
+            <p className="text-xs text-gray-400">{t("projects.imageHint")}</p>
+          </div>
+        </Field>
         <div className="flex justify-end gap-2">
           <button type="button" className={secondaryButtonClass} onClick={onClose}>
             {t("common.cancel")}
@@ -123,7 +225,7 @@ export const ProjectForm = ({
           <button
             type="button"
             className={buttonClass}
-            disabled={createProject.isPending || updateProject.isPending}
+            disabled={createProject.isPending || updateProject.isPending || uploadImage.isPending || imageBusy}
             onClick={() => void save()}
           >
             {t("common.save")}

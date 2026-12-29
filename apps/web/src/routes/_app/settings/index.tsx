@@ -4,10 +4,11 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { categoriesQuery, useCreateCategory, useDeleteCategory } from "@/api/queries";
-import { ErrorNote, Field, buttonClass, inputClass } from "@/components/ui";
+import { categoriesQuery, useCreateCategory, useDeleteCategory, useExportData } from "@/api/queries";
+import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { locales } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/locale";
+import { todayKey } from "@/lib/dates";
 import { useTheme } from "@/theme";
 import type { Theme } from "@/theme";
 
@@ -25,10 +26,29 @@ const SettingsPage = () => {
   const categories = useQuery(categoriesQuery);
   const createCategory = useCreateCategory();
   const deleteCategory = useDeleteCategory();
+  const exportData = useExportData();
 
   const [name, setName] = useState("");
   const [color, setColor] = useState("#6366f1");
   const [error, setError] = useState<string | null>(null);
+  const [exportError, setExportError] = useState<string | null>(null);
+
+  // R8: fetch the JSON backup and hand it to the browser as a download.
+  const downloadExport = async () => {
+    setExportError(null);
+    try {
+      const data = await exportData.mutateAsync();
+      const blob = new Blob([JSON.stringify(data, null, 2)], { type: "application/json" });
+      const url = URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = url;
+      anchor.download = `oversight-export-${todayKey()}.json`;
+      anchor.click();
+      URL.revokeObjectURL(url);
+    } catch (cause) {
+      setExportError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
 
   const addCategory = async () => {
     if (name.trim() === "") {
@@ -99,6 +119,22 @@ const SettingsPage = () => {
           ))}
         </div>
         <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.themeHint")}</p>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("settings.export")}</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.exportHint")}</p>
+        {exportError !== null && <ErrorNote message={exportError} />}
+        <div>
+          <button
+            type="button"
+            className={secondaryButtonClass}
+            disabled={exportData.isPending}
+            onClick={() => void downloadExport()}
+          >
+            {t("settings.exportButton")}
+          </button>
+        </div>
       </section>
 
       <section className="flex flex-col gap-3">

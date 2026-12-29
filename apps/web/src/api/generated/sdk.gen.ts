@@ -2,7 +2,7 @@
 
 import type { Client, ClientMeta, Options as Options2, RequestResult, TDataShape } from './client';
 import { client } from './client.gen';
-import type { CheckInHabitData, CheckInHabitErrors, CheckInHabitResponses, ClearTaskRecurrenceData, ClearTaskRecurrenceErrors, ClearTaskRecurrenceResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateHabitData, CreateHabitErrors, CreateHabitResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteHabitData, DeleteHabitEntryData, DeleteHabitEntryErrors, DeleteHabitEntryResponses, DeleteHabitErrors, DeleteHabitResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetHabitData, GetHabitErrors, GetHabitResponses, GetHabitStatsData, GetHabitStatsErrors, GetHabitStatsResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectResponses, GetRecurrenceRuleData, GetRecurrenceRuleErrors, GetRecurrenceRuleResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTodayData, GetTodayErrors, GetTodayResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListHabitEntriesData, ListHabitEntriesErrors, ListHabitEntriesResponses, ListHabitsData, ListHabitsErrors, ListHabitsResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, SearchData, SearchErrors, SearchResponses, SetTaskRecurrenceData, SetTaskRecurrenceErrors, SetTaskRecurrenceResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateHabitData, UpdateHabitErrors, UpdateHabitResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses } from './types.gen';
+import type { CheckInHabitData, CheckInHabitErrors, CheckInHabitResponses, ClearTaskRecurrenceData, ClearTaskRecurrenceErrors, ClearTaskRecurrenceResponses, CompleteTaskData, CompleteTaskErrors, CompleteTaskResponses, CreateCategoryData, CreateCategoryErrors, CreateCategoryResponses, CreateHabitData, CreateHabitErrors, CreateHabitResponses, CreateLinkData, CreateLinkErrors, CreateLinkResponses, CreateProjectData, CreateProjectErrors, CreateProjectNoteData, CreateProjectNoteErrors, CreateProjectNoteResponses, CreateProjectResponses, CreateTaskData, CreateTaskErrors, CreateTaskNoteData, CreateTaskNoteErrors, CreateTaskNoteResponses, CreateTaskResponses, DeleteCategoryData, DeleteCategoryErrors, DeleteCategoryResponses, DeleteHabitData, DeleteHabitEntryData, DeleteHabitEntryErrors, DeleteHabitEntryResponses, DeleteHabitErrors, DeleteHabitResponses, DeleteLinkData, DeleteLinkErrors, DeleteLinkResponses, DeleteNoteData, DeleteNoteErrors, DeleteNoteResponses, DeleteProjectData, DeleteProjectErrors, DeleteProjectImageData, DeleteProjectImageErrors, DeleteProjectImageResponses, DeleteProjectResponses, DeleteTaskData, DeleteTaskErrors, DeleteTaskResponses, ExportDataData, ExportDataResponses, GetCalendarData, GetCalendarErrors, GetCalendarResponses, GetCategoryData, GetCategoryErrors, GetCategoryResponses, GetHabitData, GetHabitErrors, GetHabitResponses, GetHabitStatsData, GetHabitStatsErrors, GetHabitStatsResponses, GetMeData, GetMeResponses, GetProjectData, GetProjectErrors, GetProjectImageData, GetProjectImageErrors, GetProjectImageResponses, GetProjectResponses, GetRecurrenceRuleData, GetRecurrenceRuleErrors, GetRecurrenceRuleResponses, GetTaskData, GetTaskErrors, GetTaskResponses, GetTodayData, GetTodayErrors, GetTodayResponses, HealthData, HealthResponses, ListCategoriesData, ListCategoriesErrors, ListCategoriesResponses, ListHabitEntriesData, ListHabitEntriesErrors, ListHabitEntriesResponses, ListHabitsData, ListHabitsErrors, ListHabitsResponses, ListLinksData, ListLinksErrors, ListLinksResponses, ListNotesData, ListNotesErrors, ListNotesResponses, ListProjectNotesData, ListProjectNotesErrors, ListProjectNotesResponses, ListProjectsData, ListProjectsErrors, ListProjectsResponses, ListTaskNotesData, ListTaskNotesErrors, ListTaskNotesResponses, ListTasksData, ListTasksErrors, ListTasksResponses, MoveTaskData, MoveTaskErrors, MoveTaskResponses, SearchData, SearchErrors, SearchResponses, SetTaskRecurrenceData, SetTaskRecurrenceErrors, SetTaskRecurrenceResponses, UpdateCategoryData, UpdateCategoryErrors, UpdateCategoryResponses, UpdateHabitData, UpdateHabitErrors, UpdateHabitResponses, UpdateLinkData, UpdateLinkErrors, UpdateLinkResponses, UpdateNoteData, UpdateNoteErrors, UpdateNoteResponses, UpdateProjectData, UpdateProjectErrors, UpdateProjectResponses, UpdateTaskData, UpdateTaskErrors, UpdateTaskResponses, UploadProjectImageData, UploadProjectImageErrors, UploadProjectImageResponses } from './types.gen';
 
 export type Options<TData extends TDataShape = TDataShape, ThrowOnError extends boolean = boolean, TResponse = unknown> = Options2<TData, ThrowOnError, TResponse> & {
     /**
@@ -61,6 +61,11 @@ export const updateCategory = <ThrowOnError extends boolean = false>(options: Op
         ...options.headers
     }
 });
+
+/**
+ * Export all user data as JSON
+ */
+export const exportData = <ThrowOnError extends boolean = false>(options?: Options<ExportDataData, ThrowOnError>): RequestResult<ExportDataResponses, unknown, ThrowOnError> => (options?.client ?? client).get<ExportDataResponses, unknown, ThrowOnError>({ url: '/api/export', ...options });
 
 /**
  * Delete a check-in
@@ -235,6 +240,21 @@ export const updateProject = <ThrowOnError extends boolean = false>(options: Opt
         ...options.headers
     }
 });
+
+/**
+ * Remove a project's image
+ */
+export const deleteProjectImage = <ThrowOnError extends boolean = false>(options: Options<DeleteProjectImageData, ThrowOnError>): RequestResult<DeleteProjectImageResponses, DeleteProjectImageErrors, ThrowOnError> => (options.client ?? client).delete<DeleteProjectImageResponses, DeleteProjectImageErrors, ThrowOnError>({ url: '/api/projects/{project_id}/image', ...options });
+
+/**
+ * A project's image bytes
+ */
+export const getProjectImage = <ThrowOnError extends boolean = false>(options: Options<GetProjectImageData, ThrowOnError>): RequestResult<GetProjectImageResponses, GetProjectImageErrors, ThrowOnError> => (options.client ?? client).get<GetProjectImageResponses, GetProjectImageErrors, ThrowOnError>({ url: '/api/projects/{project_id}/image', ...options });
+
+/**
+ * Upload or replace a project's image
+ */
+export const uploadProjectImage = <ThrowOnError extends boolean = false>(options: Options<UploadProjectImageData, ThrowOnError>): RequestResult<UploadProjectImageResponses, UploadProjectImageErrors, ThrowOnError> => (options.client ?? client).put<UploadProjectImageResponses, UploadProjectImageErrors, ThrowOnError>({ url: '/api/projects/{project_id}/image', ...options });
 
 /**
  * A project's notes

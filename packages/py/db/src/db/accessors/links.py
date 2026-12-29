@@ -28,6 +28,14 @@ async def list_links(
     return result.scalars().all()
 
 
+async def list_all_links(session: AsyncSession, owner_id: UUID) -> Sequence[Link]:
+    """Every link, unpaginated — for the data export (phase 2.5 R8)."""
+    result = await session.execute(
+        select(Link).where(Link.owner_id == owner_id).order_by(Link.created_at)
+    )
+    return result.scalars().all()
+
+
 async def get_link(session: AsyncSession, owner_id: UUID, link_id: UUID) -> Link | None:
     result = await session.execute(
         select(Link).where(Link.id == link_id, Link.owner_id == owner_id)

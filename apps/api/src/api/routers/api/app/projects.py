@@ -1,10 +1,10 @@
-"""``/api/projects``: project CRUD and a project's notes."""
+"""``/api/projects``: project CRUD, a project's notes, and its image (phase 2.5 R10)."""
 
 from datetime import datetime
 from typing import Annotated, Literal
 from uuid import UUID
 
-from fastapi import APIRouter, HTTPException, Query, Response
+from fastapi import APIRouter, HTTPException, Query, Request, Response
 from pydantic import BaseModel, ConfigDict, Field
 
 from db.accessors import categories as category_accessors
@@ -48,6 +48,7 @@ class ProjectOut(BaseModel):
     category_id: UUID | None
     color: str | None
     position: float
+    has_image: bool
     created_at: datetime
     updated_at: datetime
 
@@ -139,3 +140,48 @@ async def create_project_note(
     await _owned_project(session, user, project_id)
     note = Note(owner_id=user.id, project_id=project_id, body=payload.body)
     return NoteOut.model_validate(await note_accessors.insert(session, note))
+
+
+# Phase 2.5 R10: the project image. Bytes never appear in JSON responses — they
+# are uploaded raw, served raw, and exported base64-encoded.
+ALLOWED_IMAGE_MIMES = {"image/jpeg", "image/png", "image/webp"}
+MAX_IMAGE_BYTES = 5 * 1024 * 1024
+
+
+@router.put("/{project_id}/image", operation_id="upload_project_image", summary="Upload or replace a project's image")
+async def upload_project_image(
+    project_id: UUID, request: Request, session: SessionDep, user: CurrentUserDep
+) -> ProjectOut:
+    project = await _owned_project(session, user, project_id)
+    mime = request.headers.get("content-type", "").split(";")[0].strip().lower()
+    if mime not in ALLOWED_IMAGE_MIMES:
+        raise HTTPException(status_code=400, detail="unsupported_image_type")
+    body = await request.body()
+    if len(body) == 0:
+        raise HTTPException(status_code=400, detail="empty_image")
+    if len(body) > MAX_IMAGE_BYTES:
+        raise HTTPException(status_code=413, detail="image_too_large")
+    project.image = body
+    project.image_mime = mime
+    return ProjectOut.model_validate(await project_accessors.save(session, project))
+
+
+@router.get("/{project_id}/image", operation_id="get_project_image", summary="A project's image bytes")
+async def get_project_image(project_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
+    project = await _owned_project(session, user, project_id)
+    if project.image is None or project.image_mime is None:
+        raise HTTPException(status_code=404, detail="image_not_found")
+    return Response(
+        content=project.image,
+        media_type=project.image_mime,
+        headers={"Cache-Control": "private, max-age=3600"},
+    )
+
+
+@router.delete("/{project_id}/image", operation_id="delete_project_image", status_code=204, summary="Remove a project's image")
+async def delete_project_image(project_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
+    project = await _owned_project(session, user, project_id)
+    project.image = None
+    project.image_mime = None
+    await project_accessors.save(session, project)
+    return Response(status_code=204)
