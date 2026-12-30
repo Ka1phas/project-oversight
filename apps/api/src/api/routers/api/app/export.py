@@ -18,6 +18,7 @@ from db.accessors import links as link_accessors
 from db.accessors import notes as note_accessors
 from db.accessors import projects as project_accessors
 from db.accessors import recurrence_rules as rule_accessors
+from db.accessors import task_dependencies as dependency_accessors
 from db.accessors import tasks as task_accessors
 from db.models.projects import Project
 
@@ -57,6 +58,10 @@ async def export_data(session: SessionDep, user: CurrentUserDep) -> dict[str, An
         ],
         "links": [
             row.model_dump(mode="json") for row in await link_accessors.list_all_links(session, user.id)
+        ],
+        "task_dependencies": [
+            row.model_dump(mode="json")
+            for row in await dependency_accessors.list_all_for_owner(session, user.id)
         ],
         "recurrence_rules": [
             row.model_dump(mode="json") for row in await rule_accessors.list_rules(session, user.id)

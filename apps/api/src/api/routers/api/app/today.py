@@ -16,6 +16,7 @@ from pydantic import BaseModel
 from db.accessors import habits as habit_accessors
 from db.accessors import tasks as task_accessors
 
+from ._blocked import attach_blocked
 from ._deps import CurrentUserDep, SessionDep
 from .habits import EntryOut, HabitOut
 from .tasks import TaskOut
@@ -45,11 +46,16 @@ async def get_today(
 ) -> TodayOut:
     groups = await task_accessors.list_today(session, user.id, on_date, utc_offset)
     due_habits = await habit_accessors.list_due_on(session, user.id, on_date)
+    overdue = [TaskOut.model_validate(task) for task in groups["overdue"]]
+    scheduled_today = [TaskOut.model_validate(task) for task in groups["scheduled_today"]]
+    due_today = [TaskOut.model_validate(task) for task in groups["due_today"]]
+    # Issue #15: attach active-blocker titles for the today badges.
+    await attach_blocked(session, [*overdue, *scheduled_today, *due_today])
     return TodayOut(
         date=on_date,
-        overdue=[TaskOut.model_validate(task) for task in groups["overdue"]],
-        scheduled_today=[TaskOut.model_validate(task) for task in groups["scheduled_today"]],
-        due_today=[TaskOut.model_validate(task) for task in groups["due_today"]],
+        overdue=overdue,
+        scheduled_today=scheduled_today,
+        due_today=due_today,
         habits=[
             HabitTodayOut(
                 habit=HabitOut.model_validate(habit),

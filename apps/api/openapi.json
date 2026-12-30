@@ -227,6 +227,46 @@
         "title": "CredentialsIn",
         "type": "object"
       },
+      "DependenciesOut": {
+        "description": "Both directions of a task's dependency edges (visible tasks only).",
+        "properties": {
+          "blocked_by": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
+          "blocking": {
+            "items": {
+              "$ref": "#/components/schemas/TaskOut"
+            },
+            "title": "Blocking",
+            "type": "array"
+          }
+        },
+        "required": [
+          "blocked_by",
+          "blocking"
+        ],
+        "title": "DependenciesOut",
+        "type": "object"
+      },
+      "DependencyCreate": {
+        "description": "Issue #15: mark the task as blocked by another task.",
+        "properties": {
+          "blocked_by_id": {
+            "format": "uuid",
+            "title": "Blocked By Id",
+            "type": "string"
+          }
+        },
+        "required": [
+          "blocked_by_id"
+        ],
+        "title": "DependencyCreate",
+        "type": "object"
+      },
       "DependencyStatus": {
         "properties": {
           "configured": {
@@ -1596,6 +1636,14 @@
       },
       "TaskOut": {
         "properties": {
+          "blocked_by": {
+            "default": [],
+            "items": {
+              "type": "string"
+            },
+            "title": "Blocked By",
+            "type": "array"
+          },
           "category_id": {
             "anyOf": [
               {
@@ -4509,6 +4557,149 @@
           }
         },
         "summary": "Complete a task; spawns the next series instance",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/dependencies": {
+      "get": {
+        "description": "Issue #15: visible blockers and blocked tasks of one task.",
+        "operationId": "list_task_dependencies",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/DependenciesOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A task's dependency edges in both directions",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "description": "Issue #15: add a \"blocked by\" edge, with self/cycle/subtask guards.",
+        "operationId": "add_task_dependency",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/DependencyCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Mark a task as blocked by another task",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/dependencies/{blocked_by_id}": {
+      "delete": {
+        "description": "Issue #15: remove one edge; 404 when it does not exist.",
+        "operationId": "remove_task_dependency",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "blocked_by_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Blocked By Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Remove a blocked-by edge",
         "tags": [
           "tasks"
         ]

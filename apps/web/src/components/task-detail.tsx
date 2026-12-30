@@ -8,19 +8,23 @@ import { useEffect, useState } from "react";
 
 import {
   categoriesQuery,
+  dependenciesQuery,
   linksQuery,
   projectsQuery,
   subtasksQuery,
   taskNotesQuery,
   taskQuery,
   taskPriorities,
+  tasksQuery,
   taskStatuses,
+  useAddDependency,
   useCreateLink,
   useCreateSubtask,
   useCreateTaskNote,
   useDeleteLink,
   useDeleteNote,
   useDeleteTask,
+  useRemoveDependency,
   useUpdateLink,
   useUpdateNote,
   useUpdateTask,
@@ -43,6 +47,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const notes = useQuery(taskNotesQuery(taskId));
   const links = useQuery(linksQuery({ taskId }));
   const subtasks = useQuery(subtasksQuery(taskId));
+  const dependencies = useQuery(dependenciesQuery(taskId));
+  const allTasks = useQuery(tasksQuery({ limit: 200 }));
   const projects = useQuery(projectsQuery());
   const categories = useQuery(categoriesQuery);
 
@@ -53,6 +59,8 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const createNote = useCreateTaskNote();
   const createLink = useCreateLink();
   const createSubtask = useCreateSubtask();
+  const addDependency = useAddDependency();
+  const removeDependency = useRemoveDependency();
   const updateLink = useUpdateLink();
   const deleteLink = useDeleteLink();
 
@@ -190,6 +198,32 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
       ? (deleteTask.variables ?? null)
       : null;
 
+  // Issue #15: dependency management. Candidates are all other top-level
+  // tasks; the API re-validates (self, duplicates, cycles, subtasks).
+  const addDependencyTo = async (blockedById: string) => {
+    if (blockedById === "") {
+      return;
+    }
+    setError(null);
+    try {
+      await addDependency.mutateAsync({ taskId, blockedById });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+  const removeDependencyFrom = async (blockedById: string) => {
+    setError(null);
+    try {
+      await removeDependency.mutateAsync({ taskId, blockedById });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+  const existingBlockerIds = new Set((dependencies.data?.blocked_by ?? []).map((task) => task.id));
+  const dependencyCandidates = (allTasks.data ?? []).filter(
+    (candidate) => candidate.id !== taskId && !existingBlockerIds.has(candidate.id),
+  );
+
   const addLink = async () => {
     if (linkUrl.trim() === "") {
       return;
@@ -221,6 +255,11 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
                 </option>
               ))}
             </select>
+            {status === "done" && (task.data?.blocked_by?.length ?? 0) > 0 && (
+              <p className="mt-1 text-xs text-amber-600 dark:text-amber-400">
+                {t("tasks.blockedWarning")}
+              </p>
+            )}
           </Field>
           <Field label={t("tasks.priority")}>
             <select
@@ -322,6 +361,57 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
             onAdd={(title) => void addSubtask(title)}
             busyId={subtaskBusyId}
           />
+        </section>
+
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
+            {t("tasks.dependencies")}
+          </h3>
+          <div className="flex flex-col gap-2">
+            {(dependencies.data?.blocked_by ?? []).map((blocker) => (
+              <div key={blocker.id} className="flex items-center gap-2">
+                <span className="flex-1 truncate text-sm text-gray-800 dark:text-gray-200">
+                  {t("tasks.blockedBy")}: {blocker.title}
+                </span>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  {t(`taskStatus.${blocker.status}`)}
+                </span>
+                <button
+                  type="button"
+                  className="text-xs text-gray-400 hover:text-red-600"
+                  onClick={() => void removeDependencyFrom(blocker.id)}
+                  disabled={removeDependency.isPending}
+                  aria-label={t("common.delete")}
+                >
+                  ✕
+                </button>
+              </div>
+            ))}
+            {(dependencies.data?.blocking ?? []).map((blocked) => (
+              <div key={blocked.id} className="flex items-center gap-2">
+                <span className="flex-1 truncate text-sm text-gray-500 dark:text-gray-400">
+                  {t("tasks.blocking")}: {blocked.title}
+                </span>
+                <span className="rounded-full bg-gray-100 px-2 py-0.5 text-xs text-gray-600 dark:bg-gray-800 dark:text-gray-300">
+                  {t(`taskStatus.${blocked.status}`)}
+                </span>
+              </div>
+            ))}
+            <select
+              className={inputClass}
+              value=""
+              onChange={(e) => void addDependencyTo(e.target.value)}
+              disabled={addDependency.isPending || dependencyCandidates.length === 0}
+              aria-label={t("tasks.addDependency")}
+            >
+              <option value="">{t("tasks.addDependency")}</option>
+              {dependencyCandidates.map((candidate) => (
+                <option key={candidate.id} value={candidate.id}>
+                  {candidate.title}
+                </option>
+              ))}
+            </select>
+          </div>
         </section>
 
         <section>

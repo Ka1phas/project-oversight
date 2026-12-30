@@ -172,6 +172,11 @@ created_at. The trash purge records a tombstone before removing a task row that
 still carries a CalDAV identity; the next sync deletes the event and removes
 the tombstone. Failed deletions keep the tombstone for retry.
 
+### 4.11 `task_dependencies` (issue #15)
+"Blocked by" edges: `task_id` → `blocked_by_id` (both FK tasks, ON DELETE
+CASCADE), unique pair, created_at. The block is dynamic — a blocker only
+blocks while visible and not done; hard deletes cascade the edges away.
+
 ---
 
 ## 5. API design
@@ -194,6 +199,7 @@ messages (see §7).
 | `PATCH /api/tasks/{id}/position` | kanban move: `{status, position}` — called on drag-and-drop |
 | `GET/POST /api/tasks/{id}/notes`, `PATCH/DELETE /api/notes/{id}` | progress comments |
 | `GET/POST /api/tasks/{id}/subtasks` | issue #12: subtask checklist — list and create (title only; project/category inherited, one level enforced) |
+| `GET/POST /api/tasks/{id}/dependencies`, `DELETE /api/tasks/{id}/dependencies/{blocked_by_id}` | issue #15: dependency edges — list both directions, add (self/duplicate/cycle/subtask guards), remove |
 | `GET /api/trash`, `POST /api/trash/{kind}/{id}/restore` | issue #13: trash list (purges rows older than 30 days on read) and restore; `kind` is `project`/`task`/`note`. The `DELETE` endpoints above are soft deletes since issue #13 |
 | `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
 | `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
@@ -472,6 +478,28 @@ Phase 3b implementation notes (push sync + sync button, built):
   before the mutation runs (the detail query would 404 on the invalidation
   refetch while still mounted).
 
+### Dependencies (issue #15, implemented)
+
+- **Model**: `task_dependencies` edges (`task_id` blocked-by `blocked_by_id`,
+  unique pair, both FKs ON DELETE CASCADE). Subtasks never take part (API
+  guard `dependency_subtask`); self-edges, duplicates and cycles are rejected
+  (`dependency_self`, `dependency_exists`, `dependency_cycle` — BFS over the
+  edge graph when adding).
+- **Dynamic semantics** (design review): an edge only blocks while the blocker
+  is visible and not done — done or trashed blockers stop blocking without
+  deleting the edge, so reopening/restoring a blocker re-blocks; the purge
+  cascades the edges away. `TaskOut.blocked_by` carries the active blocker
+  titles, attached in the tasks list, task detail and today endpoints via one
+  aggregated query (`_blocked.py` + `blocked_titles_map`).
+- **UI**: amber `BlockedBadge` in the tasks list and today rows (blocker titles
+  as tooltip); a dependencies section in the task detail (blocked-by list with
+  status + remove, read-only blocking list, add-blocker select over all other
+  tasks) and an inline warning when "done" is chosen while blocked. Kanban and
+  calendar badges are a possible follow-up; confirm-dialogs on every done
+  action were explicitly deferred.
+- **Export** includes the edges (`task_dependencies` key); the import
+  (issue #14) decides how to restore them.
+
 ### Subtasks (issue #12, implemented)
 
 - **Model**: `tasks.parent_id` (self-FK, ON DELETE CASCADE, indexed). One level
@@ -571,3 +599,8 @@ Resolved during design review:
     list, board, today, calendar, search and the sync; they hide with the parent
     in the trash chain and are purged with it as a package. Known v1 limitation:
     checklists do not copy to new series instances.
+13. Dependencies (issue #15) — dynamic block semantics confirmed: edges stay
+    stored but only block while the blocker is visible and not done (reopening
+    or restoring a blocker re-blocks; the purge cascades edges away); badges in
+    the task detail, tasks list and today; inline warning instead of
+    confirm-dialogs when marking a blocked task done; subtasks never take part.

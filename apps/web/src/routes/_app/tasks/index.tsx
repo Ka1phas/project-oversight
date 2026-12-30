@@ -12,6 +12,7 @@ import {
   useCreateTask,
 } from "@/api/queries";
 import type { TaskPriority, TaskStatus } from "@/api/queries";
+import { BlockedBadge } from "@/components/blocked-badge";
 import { TaskDetail } from "@/components/task-detail";
 import { ErrorNote, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
@@ -164,6 +165,7 @@ const TasksPage = () => {
               <span className="flex-1 truncate text-sm font-medium text-gray-800 dark:text-gray-100">
                 {task.title}
               </span>
+              <BlockedBadge titles={task.blocked_by} />
               <span className="hidden text-xs text-gray-400 sm:inline">{projectName(task.project_id)}</span>
               {task.recurrence_rule_id !== null && (
                 <span className="rounded-full bg-purple-100 px-2 py-0.5 text-xs text-purple-700 dark:bg-purple-950 dark:text-purple-300">
