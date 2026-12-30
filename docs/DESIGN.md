@@ -111,6 +111,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | recurrence_parent_id | UUID FK tasks, nullable | phase 2: instance generated from a recurring task |
 | calendar_event_uid / calendar_etag / calendar_synced_at | str / str / timestamptz, nullable | phase 3b: CalDAV sync identity; `calendar_synced_at` holds the task's `updated_at` at the last successful push (change detection — sync skips tasks whose `updated_at` has not moved past it, after verifying the event still exists unmodified via GET) |
 | created_at / updated_at / completed_at | timestamptz | |
+| duration_minutes | int, nullable | issue #8: own event duration for the calendar sync; NULL = default (1 h timed, all-day ignores it); series instances inherit it from the template |
 | deleted_at | timestamptz, nullable | issue #13: trash stamp — set on soft delete; tasks of a trashed project hide via the parent chain without their own stamp |
 
 ### 4.5 `notes` — progress comments and standalone notes
@@ -428,9 +429,9 @@ Phase 3b implementation notes (push sync + sync button, built):
   `If-Match: <etag>`.
 - **DTEND is mandatory**: iCloud refuses PUTs of events without `DTEND`
   (404/403 — documented in the caldav library's iCloud compatibility hints,
-  verified live). Timed plannings therefore get a default duration of one hour
-  (`DTEND` = start + 1h); all-day plannings end on the next day (`DTEND` is
-  non-inclusive per RFC 5545). The app has no duration field yet.
+  verified live). Timed plannings get the task's own `duration_minutes`
+  (issue #8) or the one-hour default; all-day plannings end on the next day
+  (`DTEND` is non-inclusive per RFC 5545) and ignore the duration.
 - **UI**: the sync button lives in the connected state of the settings calendar
   section (3c merged into 3b so the feature is testable end-to-end); the report
   shows created/updated/unchanged/deleted/failed plus per-task error codes.
@@ -536,3 +537,7 @@ Resolved during design review:
     browsers), reports go to the log only; the client timezone is persisted on
     the connection at every manual sync and reused by automatic runs; tombstones
     cover hard-deleted (purged) tasks so their iCloud events are still deleted.
+11. Task duration (issue #8) — optional `duration_minutes` per task (1 min to
+    7 days); the sync uses it as DTEND for timed plannings, NULL keeps the
+    one-hour default, all-day plannings ignore it; series instances inherit the
+    template's duration; edited in the task detail form.

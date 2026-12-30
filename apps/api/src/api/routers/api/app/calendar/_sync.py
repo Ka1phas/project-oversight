@@ -37,8 +37,8 @@ PRODID = "-//Oversight//Oversight 1.0//EN"
 
 # iCloud refuses PUTs of events without DTEND (404/403 — probed by the caldav
 # library's compatibility hints), so every event gets an end: timed plannings
-# default to one hour, all-day plannings run to the next day (DTEND is
-# non-inclusive per RFC 5545). The app has no duration field yet.
+# default to one hour unless the task carries its own duration (issue #8),
+# all-day plannings run to the next day (DTEND is non-inclusive per RFC 5545).
 DEFAULT_EVENT_DURATION = timedelta(hours=1)
 
 
@@ -72,7 +72,13 @@ def build_vevent(task: Task, uid: str, utc_offset_minutes: int, *, now: datetime
         dtend = f"DTEND;VALUE=DATE:{(day + timedelta(days=1)).strftime('%Y%m%d')}"
     else:
         start_utc = scheduled.astimezone(UTC)
-        end_utc = start_utc + DEFAULT_EVENT_DURATION
+        # Issue #8: the task's own duration wins; NULL keeps the one-hour default.
+        duration = (
+            timedelta(minutes=task.duration_minutes)
+            if task.duration_minutes is not None
+            else DEFAULT_EVENT_DURATION
+        )
+        end_utc = start_utc + duration
         dtstart = f"DTSTART:{start_utc.strftime('%Y%m%dT%H%M%SZ')}"
         dtend = f"DTEND:{end_utc.strftime('%Y%m%dT%H%M%SZ')}"
     lines = [

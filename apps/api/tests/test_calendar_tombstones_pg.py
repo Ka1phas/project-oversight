@@ -1,9 +1,10 @@
-"""Issues #7/#9 against a live Postgres: tombstones and the automatic sync.
+"""Issues #7/#8/#9 against a live Postgres: tombstones, automatic sync, duration.
 
 Covers the tombstone lifecycle (purge records → sync deletes the event →
 tombstone removed), the retry path (failed deletion keeps the tombstone), the
-utc_offset persistence on the connection, and the background run_once passing
-the stored offset. Same gate and scratch-database pattern as
+utc_offset persistence on the connection, the background run_once passing
+the stored offset, and the task duration (issue #8) flowing from the API
+into the synced VEVENT. Same gate and scratch-database pattern as
 ``test_app_pg.py`` (RUN_PG_CONTRACT); reuses the fake CalDAV server from
 ``test_calendar_sync_pg.py``.
 """
@@ -215,6 +216,59 @@ def test_background_run_once_uses_the_stored_offset(
         try:
             await background.run_once()
             assert calls == [(DEFAULT_USER_ID, 42)], calls
+        finally:
+            await _dispose()
+
+    asyncio.run(scenario())
+
+
+def test_duration_roundtrip_and_synced_dtend(scratch_url: str, monkeypatch: pytest.MonkeyPatch) -> None:
+    async def scenario() -> None:
+        sync_module, insert_connection = _prepare(monkeypatch)
+        from api.routers.api.app.calendar._sync import sync_calendar
+
+        await insert_connection()
+        fake = FakeCalDAV()
+
+        try:
+            async with httpx.AsyncClient(
+                transport=httpx.ASGITransport(app=_client_app()), base_url="http://test"
+            ) as client:
+                # Issue #8: the API accepts, returns and patches the duration.
+                created = (
+                    await client.post(
+                        "/api/tasks",
+                        json={
+                            "title": "Long task",
+                            "status": "todo",
+                            "scheduled_at": "2026-03-15T14:30:00Z",
+                            "duration_minutes": 90,
+                        },
+                    )
+                ).json()
+                assert created["duration_minutes"] == 90
+
+                response = await client.patch(
+                    f"/api/tasks/{created['id']}", json={"duration_minutes": None}
+                )
+                assert response.json()["duration_minutes"] is None
+                response = await client.patch(
+                    f"/api/tasks/{created['id']}", json={"duration_minutes": 120}
+                )
+                assert response.json()["duration_minutes"] == 120
+
+                # Out-of-range durations are refused.
+                response = await client.patch(
+                    f"/api/tasks/{created['id']}", json={"duration_minutes": 0}
+                )
+                assert response.status_code == 422
+
+                # The sync writes the own duration as DTEND (14:30 + 120 min).
+                report = await sync_calendar_session(sync_calendar, fake.transport(), utc_offset=0)
+                assert report["created"] == 1, report
+                ics = next(iter(fake.events.values()))["ics"].decode()
+                assert "DTSTART:20260315T143000Z" in ics
+                assert "DTEND:20260315T163000Z" in ics
         finally:
             await _dispose()
 

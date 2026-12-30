@@ -768,6 +768,10 @@ export type TaskCreate = {
      */
     due_date?: string | null;
     /**
+     * Duration Minutes
+     */
+    duration_minutes?: number | null;
+    /**
      * Instructions
      */
     instructions?: string | null;
@@ -825,6 +829,10 @@ export type TaskOut = {
      * Due Date
      */
     due_date: string | null;
+    /**
+     * Duration Minutes
+     */
+    duration_minutes: number | null;
     /**
      * Id
      */
@@ -891,6 +899,10 @@ export type TaskPatch = {
      * Due Date
      */
     due_date?: string | null;
+    /**
+     * Duration Minutes
+     */
+    duration_minutes?: number | null;
     /**
      * Instructions
      */

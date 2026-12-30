@@ -34,6 +34,25 @@ def test_timed_event_uses_utc_date_time() -> None:
     assert "BEGIN:VEVENT" in ics and "END:VCALENDAR" in ics
 
 
+def test_timed_event_uses_the_task_duration_when_set() -> None:
+    # Issue #8: an own duration wins over the one-hour default.
+    ics = build_vevent(make_task(duration_minutes=90), "uid-7", 0, now=NOW).decode()
+    assert "DTSTART:20260315T143000Z" in ics
+    assert "DTEND:20260315T160000Z" in ics
+
+
+def test_all_day_event_ignores_the_duration() -> None:
+    # All-day plannings always run to the next day, whatever the duration says.
+    task = make_task(
+        scheduled_at=datetime(2026, 3, 14, 23, 0, 0, tzinfo=UTC),
+        scheduled_all_day=True,
+        duration_minutes=90,
+    )
+    ics = build_vevent(task, "uid-8", -60, now=NOW).decode()
+    assert "DTSTART;VALUE=DATE:20260315" in ics
+    assert "DTEND;VALUE=DATE:20260316" in ics
+
+
 def test_all_day_event_uses_the_local_day_berlin() -> None:
     # Berlin winter (UTC+1, JS getTimezoneOffset = -60): local midnight of
     # March 15 is 2026-03-14T23:00Z — the event day must be March 15.
