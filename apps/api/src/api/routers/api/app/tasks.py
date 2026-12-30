@@ -70,6 +70,7 @@ class TaskOut(BaseModel):
     id: UUID
     project_id: UUID | None
     category_id: UUID | None
+    parent_id: UUID | None
     title: str
     description: str | None
     instructions: str | None
@@ -92,6 +93,12 @@ class RecurrenceIn(BaseModel):
     start_date: date
     end_date: date | None = None
     count: int | None = Field(default=None, ge=1)
+
+
+class SubtaskCreate(BaseModel):
+    """Issue #12: a checklist item — only a title; everything else is inherited."""
+
+    title: str = Field(min_length=1, max_length=300)
 
 
 class RecurrenceRuleOut(BaseModel):
@@ -192,11 +199,44 @@ async def get_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> 
     return TaskOut.model_validate(await _owned_task(session, user, task_id))
 
 
+@router.get("/{task_id}/subtasks", operation_id="list_subtasks", summary="A task's subtask checklist")
+async def list_subtasks(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> list[TaskOut]:
+    """Issue #12: the visible subtasks of a task, in checklist order."""
+    await _owned_task(session, user, task_id)
+    rows = await task_accessors.list_subtasks(session, user.id, task_id)
+    return [TaskOut.model_validate(row) for row in rows]
+
+
+@router.post(
+    "/{task_id}/subtasks",
+    operation_id="create_subtask",
+    status_code=201,
+    summary="Add a subtask (checklist item) to a task",
+)
+async def create_subtask(
+    task_id: UUID, payload: SubtaskCreate, session: SessionDep, user: CurrentUserDep
+) -> TaskOut:
+    """Issue #12: one level only — a subtask cannot have subtasks itself."""
+    parent = await _owned_task(session, user, task_id)
+    if parent.parent_id is not None:
+        raise HTTPException(status_code=400, detail="subtask_one_level")
+    subtask = await task_accessors.create_subtask(session, user.id, parent, payload.title.strip())
+    return TaskOut.model_validate(subtask)
+
+
 @router.patch("/{task_id}", operation_id="update_task", summary="Update a task")
 async def update_task(task_id: UUID, payload: TaskPatch, session: SessionDep, user: CurrentUserDep) -> TaskOut:
     task = await _owned_task(session, user, task_id)
     await _check_references(session, user, payload.project_id, payload.category_id)
     changes = payload.model_dump(exclude_unset=True)
+    # Issue #12: subtasks are pure checklist items — no own planning.
+    if task.parent_id is not None and {
+        "scheduled_at",
+        "scheduled_all_day",
+        "due_date",
+        "duration_minutes",
+    } & changes.keys():
+        raise HTTPException(status_code=400, detail="subtask_no_planning")
     new_status = changes.pop("status", None)
     for key, value in changes.items():
         setattr(task, key, value)
@@ -264,6 +304,9 @@ async def set_task_recurrence(
     if not valid_rrule(payload.rrule):
         raise HTTPException(status_code=400, detail="invalid_rrule")
     task = await _owned_task(session, user, task_id)
+    # Issue #12: subtasks are checklist items, never series templates.
+    if task.parent_id is not None:
+        raise HTTPException(status_code=400, detail="subtask_no_recurrence")
     template, rule, spawned = await task_accessors.set_recurrence(
         session,
         user.id,

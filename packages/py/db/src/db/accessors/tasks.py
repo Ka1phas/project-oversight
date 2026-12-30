@@ -37,7 +37,8 @@ async def list_tasks(
     limit: int = 50,
     offset: int = 0,
 ) -> Sequence[Task]:
-    stmt = select(Task).where(Task.owner_id == owner_id, task_visible())
+    # Issue #12: subtasks live only inside their parent's detail view.
+    stmt = select(Task).where(Task.owner_id == owner_id, task_visible(), Task.parent_id.is_(None))
     if not include_templates:
         # Series templates stay out of boards and lists; instances are ordinary tasks.
         stmt = stmt.where(Task.recurrence_rule_id.is_(None))
@@ -72,6 +73,7 @@ async def search_tasks(
         .where(
             Task.owner_id == owner_id,
             task_visible(),
+            Task.parent_id.is_(None),
             Task.recurrence_rule_id.is_(None),
             or_(
                 Task.title.ilike(pattern, escape="\\"),
@@ -103,7 +105,7 @@ async def list_calendar_tasks(
     end = datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
     stmt = (
         select(Task)
-        .where(Task.owner_id == owner_id, task_visible())
+        .where(Task.owner_id == owner_id, task_visible(), Task.parent_id.is_(None))
         .where(
             (Task.scheduled_at >= start)
             & (Task.scheduled_at < end)
@@ -147,6 +149,7 @@ async def list_syncable_tasks(session: AsyncSession, owner_id: UUID) -> Sequence
         .where(
             Task.owner_id == owner_id,
             task_visible(),
+            Task.parent_id.is_(None),
             Task.status != "done",
             Task.scheduled_at.is_not(None),
             Task.recurrence_rule_id.is_(None),
@@ -189,6 +192,39 @@ async def get_task(session: AsyncSession, owner_id: UUID, task_id: UUID) -> Task
         select(Task).where(Task.id == task_id, Task.owner_id == owner_id, task_visible())
     )
     return result.scalars().first()
+
+
+async def list_subtasks(session: AsyncSession, owner_id: UUID, parent_id: UUID) -> Sequence[Task]:
+    """The visible subtasks of a parent, in checklist order (issue #12)."""
+    result = await session.execute(
+        select(Task)
+        .where(Task.owner_id == owner_id, Task.parent_id == parent_id, task_visible())
+        .order_by(Task.position, Task.created_at)
+    )
+    return result.scalars().all()
+
+
+async def create_subtask(session: AsyncSession, owner_id: UUID, parent: Task, title: str) -> Task:
+    """Create a subtask inheriting project/category from the parent (issue #12).
+
+    Subtasks are plain checklist items: status ``todo``, no planning fields,
+    appended at the bottom of the sibling order.
+    """
+    result = await session.execute(
+        select(func.coalesce(func.max(Task.position), 0.0)).where(
+            Task.owner_id == owner_id, Task.parent_id == parent.id
+        )
+    )
+    subtask = Task(
+        owner_id=owner_id,
+        parent_id=parent.id,
+        project_id=parent.project_id,
+        category_id=parent.category_id,
+        title=title,
+        status="todo",
+        position=float(result.one()[0]) + 1.0,
+    )
+    return await insert(session, subtask)
 
 
 async def insert(session: AsyncSession, task: Task) -> Task:
@@ -391,6 +427,7 @@ async def list_today(
         .where(
             Task.owner_id == owner_id,
             task_visible(),
+            Task.parent_id.is_(None),
             Task.recurrence_rule_id.is_(None),
             Task.status != "done",
             or_(

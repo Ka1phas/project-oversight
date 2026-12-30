@@ -1370,6 +1370,22 @@
         "title": "StatsOut",
         "type": "object"
       },
+      "SubtaskCreate": {
+        "description": "Issue #12: a checklist item \u2014 only a title; everything else is inherited.",
+        "properties": {
+          "title": {
+            "maxLength": 300,
+            "minLength": 1,
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "title"
+        ],
+        "title": "SubtaskCreate",
+        "type": "object"
+      },
       "SyncErrorOut": {
         "properties": {
           "code": {
@@ -1659,6 +1675,18 @@
             ],
             "title": "Instructions"
           },
+          "parent_id": {
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Parent Id"
+          },
           "position": {
             "title": "Position",
             "type": "number"
@@ -1750,6 +1778,7 @@
           "id",
           "project_id",
           "category_id",
+          "parent_id",
           "title",
           "description",
           "instructions",
@@ -4718,6 +4747,106 @@
           }
         },
         "summary": "Make a task a repeating series",
+        "tags": [
+          "tasks"
+        ]
+      }
+    },
+    "/api/tasks/{task_id}/subtasks": {
+      "get": {
+        "description": "Issue #12: the visible subtasks of a task, in checklist order.",
+        "operationId": "list_subtasks",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TaskOut"
+                  },
+                  "title": "Response List Subtasks",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "A task's subtask checklist",
+        "tags": [
+          "tasks"
+        ]
+      },
+      "post": {
+        "description": "Issue #12: one level only \u2014 a subtask cannot have subtasks itself.",
+        "operationId": "create_subtask",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "task_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Task Id",
+              "type": "string"
+            }
+          }
+        ],
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "$ref": "#/components/schemas/SubtaskCreate"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/TaskOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Add a subtask (checklist item) to a task",
         "tags": [
           "tasks"
         ]

@@ -21,7 +21,7 @@ from sqlalchemy import and_, delete as sa_delete, or_
 from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
-from db.accessors._visibility import project_trashed, task_trashed
+from db.accessors._visibility import project_trashed, task_ancestors_ok, task_trashed
 from db.accessors import calendar_tombstones as tombstone_accessors
 from db.models.links import Link
 from db.models.notes import Note
@@ -67,7 +67,7 @@ async def list_trash(session: AsyncSession, owner_id: UUID) -> list[TrashEntry]:
         select(Task).where(
             Task.owner_id == owner_id,
             Task.deleted_at.is_not(None),
-            or_(Task.project_id.is_(None), ~project_trashed(Task.project_id)),
+            task_ancestors_ok(),
         )
     )
     for task in tasks.scalars().all():
@@ -125,12 +125,16 @@ async def purge_expired(
         Project.deleted_at.is_not(None), Project.deleted_at < cutoff
     )
     # Expired tasks on their own stamp PLUS every task of an expired project
-    # (the package — those carry no stamp of their own).
-    expired_tasks = select(Task.id).where(
+    # (the package — those carry no stamp of their own) PLUS, issue #12, the
+    # subtasks of expired tasks (one level, so a single unroll suffices).
+    base_expired_tasks = select(Task.id).where(
         or_(
             and_(Task.deleted_at.is_not(None), Task.deleted_at < cutoff),
             Task.project_id.in_(expired_projects),
         )
+    )
+    expired_tasks = select(Task.id).where(
+        or_(Task.id.in_(base_expired_tasks), Task.parent_id.in_(base_expired_tasks))
     )
 
     counts: dict[str, int] = {}
