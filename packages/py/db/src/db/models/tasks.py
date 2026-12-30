@@ -42,6 +42,10 @@ class Task(SQLModel, table=True):
     # "March 15" never reads as "March 15, 00:00".
     scheduled_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     scheduled_all_day: bool = Field(default=False)
+    # Issue #8: optional event duration in minutes for the calendar sync.
+    # NULL means the default (one hour timed; all-day plannings always run to
+    # the next day and ignore this field).
+    duration_minutes: int | None = Field(default=None)
     completed_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     # Phase 2: recurrence. Template tasks carry a rule; instances point at their template.
     recurrence_rule_id: uuid.UUID | None = Field(default=None, foreign_key="recurrence_rules.id", ondelete="SET NULL")

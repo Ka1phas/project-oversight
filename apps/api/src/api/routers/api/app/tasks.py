@@ -35,6 +35,9 @@ class TaskCreate(BaseModel):
     scheduled_at: datetime | None = None
     # True when only the day was planned (no time); the client stores local midnight.
     scheduled_all_day: bool = False
+    # Issue #8: optional event duration in minutes for the calendar sync;
+    # NULL keeps the default (one hour timed, all-day ignores it).
+    duration_minutes: int | None = Field(default=None, gt=0, le=10080)
     # Absent: appended at the bottom of the status column.
     position: float | None = None
 
@@ -50,6 +53,7 @@ class TaskPatch(BaseModel):
     due_date: date | None = None
     scheduled_at: datetime | None = None
     scheduled_all_day: bool | None = None
+    duration_minutes: int | None = Field(default=None, gt=0, le=10080)
     position: float | None = None
 
 
@@ -75,6 +79,7 @@ class TaskOut(BaseModel):
     due_date: date | None
     scheduled_at: datetime | None
     scheduled_all_day: bool
+    duration_minutes: int | None
     completed_at: datetime | None
     recurrence_rule_id: UUID | None
     recurrence_parent_id: UUID | None

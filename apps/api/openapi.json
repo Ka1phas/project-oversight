@@ -1478,6 +1478,19 @@
             ],
             "title": "Due Date"
           },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10080.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
           "instructions": {
             "anyOf": [
               {
@@ -1619,6 +1632,17 @@
             ],
             "title": "Due Date"
           },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
+          },
           "id": {
             "format": "uuid",
             "title": "Id",
@@ -1735,6 +1759,7 @@
           "due_date",
           "scheduled_at",
           "scheduled_all_day",
+          "duration_minutes",
           "completed_at",
           "recurrence_rule_id",
           "recurrence_parent_id",
@@ -1780,6 +1805,19 @@
               }
             ],
             "title": "Due Date"
+          },
+          "duration_minutes": {
+            "anyOf": [
+              {
+                "exclusiveMinimum": 0.0,
+                "maximum": 10080.0,
+                "type": "integer"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Duration Minutes"
           },
           "instructions": {
             "anyOf": [

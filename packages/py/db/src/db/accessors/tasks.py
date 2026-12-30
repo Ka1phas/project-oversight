@@ -270,6 +270,7 @@ async def _spawn_instance(
         position=await next_position(session, owner_id, "todo"),
         scheduled_at=occurrence,
         scheduled_all_day=template.scheduled_all_day,
+        duration_minutes=template.duration_minutes,
         recurrence_parent_id=template.id,
     )
     return await insert(session, instance)

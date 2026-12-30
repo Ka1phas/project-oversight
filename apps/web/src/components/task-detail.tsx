@@ -61,6 +61,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const [dueDate, setDueDate] = useState("");
   const [scheduledDate, setScheduledDate] = useState("");
   const [scheduledTime, setScheduledTime] = useState("");
+  const [durationMinutes, setDurationMinutes] = useState("");
   const [noteBody, setNoteBody] = useState("");
   const [linkUrl, setLinkUrl] = useState("");
   const [linkTitle, setLinkTitle] = useState("");
@@ -83,6 +84,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
     const scheduled = splitScheduled(data.scheduled_at, data.scheduled_all_day);
     setScheduledDate(scheduled.date);
     setScheduledTime(scheduled.time);
+    setDurationMinutes(data.duration_minutes?.toString() ?? "");
   }, [task.data]);
 
   if (task.isPending) {
@@ -126,6 +128,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
           due_date: fromDateInput(dueDate),
           scheduled_at: scheduled.scheduled_at,
           scheduled_all_day: scheduled.scheduled_all_day,
+          duration_minutes: durationMinutes === "" ? null : Number(durationMinutes),
         },
       });
       onClose();
@@ -248,6 +251,19 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
                 title={t("tasks.timeOptional")}
               />
             </div>
+          </Field>
+
+          <Field label={t("tasks.duration")}>
+            <input
+              type="number"
+              min={1}
+              max={10080}
+              className={inputClass}
+              placeholder="60"
+              value={durationMinutes}
+              onChange={(e) => setDurationMinutes(e.target.value)}
+            />
+            <p className="mt-1 text-xs text-gray-400">{t("tasks.durationHint")}</p>
           </Field>
         </div>
 
