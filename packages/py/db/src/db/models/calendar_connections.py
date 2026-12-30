@@ -24,5 +24,9 @@ class CalendarConnection(SQLModel, table=True):
     password_encrypted: str = Field(sa_type=Text)
     calendar_url: str = Field(max_length=500)
     calendar_displayname: str = Field(default="", max_length=200)
+    # Issue #7: the client's JS getTimezoneOffset() from the last manual sync.
+    # Automatic (background) syncs have no browser to ask, so they reuse this
+    # to map all-day plannings to the user's local day.
+    utc_offset_minutes: int = Field(default=0)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))

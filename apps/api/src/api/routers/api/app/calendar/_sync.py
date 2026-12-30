@@ -9,11 +9,12 @@ UTC ``DATE-TIME``.
 Change detection: ``tasks.calendar_synced_at`` stores the task's ``updated_at``
 at the last successful push — a task whose ``updated_at`` has not moved past it
 is skipped as unchanged. Events of tasks that are no longer syncable (completed,
-unscheduled) are deleted and their sync identity cleared. Externally modified
-or deleted events are healed on the next push (etag conflict → unconditional
-re-PUT). Tasks deleted in the app leave orphan events in iCloud — v1 has no
-tombstones; only events whose task row still exists are ever deleted, so foreign
-events on the same calendar are never touched.
+unscheduled, trashed per issue #13) are deleted and their sync identity cleared.
+Externally modified or deleted events are healed on the next push (etag
+conflict → unconditional re-PUT). Hard-deleted tasks (the 30-day trash purge)
+leave tombstones (issue #9) whose events the sync deletes; failed deletions
+keep the tombstone for retry. Only events whose identity the app recorded are
+ever deleted, so foreign events on the same calendar are never touched.
 """
 
 import uuid
@@ -24,6 +25,7 @@ import httpx
 from sqlalchemy.ext.asyncio import AsyncSession
 
 from db.accessors import calendar_connections as connection_accessors
+from db.accessors import calendar_tombstones as tombstone_accessors
 from db.accessors import tasks as task_accessors
 from db.models.tasks import Task
 from db.models.users import User
@@ -101,6 +103,11 @@ async def sync_calendar(
     connection = await connection_accessors.get_connection(session, user.id)
     if connection is None:
         raise NoConnectionError("no calendar connection configured")
+    # Issue #7: remember the client's offset so automatic background syncs
+    # (which have no browser to ask) map all-day plannings to the same local day.
+    if connection.utc_offset_minutes != utc_offset_minutes:
+        connection.utc_offset_minutes = utc_offset_minutes
+        await session.commit()
     password = decrypt_secret(connection.password_encrypted, credential_key())
     username = connection.username
     calendar_url = connection.calendar_url
@@ -193,6 +200,26 @@ async def sync_calendar(
         task.calendar_etag = None
         task.calendar_synced_at = None
         await task_accessors.save_sync_state(session, task)
+        report["deleted"] += 1
+
+    # Issue #9: events of hard-deleted tasks (the trash purge) are deleted via
+    # their tombstones; a failed deletion keeps the tombstone for the next run.
+    for tombstone in await tombstone_accessors.list_for_owner(session, user.id):
+        try:
+            await delete_event(
+                username,
+                password,
+                calendar_url,
+                tombstone.calendar_event_uid,
+                transport=transport,
+            )
+        except CaldavError as cause:
+            report["failed"] += 1
+            report["errors"].append(
+                {"task_id": None, "title": tombstone.calendar_event_uid, "code": cause.code}
+            )
+            continue
+        await tombstone_accessors.remove(session, tombstone)
         report["deleted"] += 1
 
     return report

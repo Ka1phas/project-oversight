@@ -714,7 +714,7 @@ export type SyncErrorOut = {
     /**
      * Task Id
      */
-    task_id: string;
+    task_id?: string | null;
     /**
      * Title
      */

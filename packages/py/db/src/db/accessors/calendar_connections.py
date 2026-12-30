@@ -19,6 +19,12 @@ async def get_connection(
     return result.scalars().first()
 
 
+async def list_all(session: AsyncSession) -> Sequence[CalendarConnection]:
+    """Every connection across owners — for the automatic background sync (issue #7)."""
+    result = await session.execute(select(CalendarConnection).order_by(CalendarConnection.created_at))
+    return result.scalars().all()
+
+
 async def save_connection(
     session: AsyncSession, connection: CalendarConnection
 ) -> CalendarConnection:

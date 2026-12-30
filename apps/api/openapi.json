@@ -1377,9 +1377,16 @@
             "type": "string"
           },
           "task_id": {
-            "format": "uuid",
-            "title": "Task Id",
-            "type": "string"
+            "anyOf": [
+              {
+                "format": "uuid",
+                "type": "string"
+              },
+              {
+                "type": "null"
+              }
+            ],
+            "title": "Task Id"
           },
           "title": {
             "title": "Title",
@@ -1387,7 +1394,6 @@
           }
         },
         "required": [
-          "task_id",
           "title",
           "code"
         ],

@@ -45,7 +45,7 @@ A single place to:
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
 | **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | ✅ implemented (batches A, B, C) |
-| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | in progress — 3a connection + 3b sync built; periodic sync later |
+| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | ✅ implemented — 3a connection, 3b push sync, automatic sync + tombstones (issues #7/#9); series sync (#10) open |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -160,7 +160,15 @@ Streaks and completion rates are computed from entries, not stored.
 One row per owner (unique `owner_id`): `username` (Apple ID — an identifier,
 stays readable), `password_encrypted` (AES-GCM token, **never plaintext** — the
 key is the `CALDAV_CREDENTIAL_KEY` setting / workspace secret, not in the DB),
-`calendar_url`, `calendar_displayname`, created_at/updated_at.
+`calendar_url`, `calendar_displayname`, `utc_offset_minutes` (issue #7: the
+client's JS getTimezoneOffset() from the last manual sync, reused by automatic
+runs for all-day local days), created_at/updated_at.
+
+### 4.10 `calendar_tombstones` (issue #9)
+Event identities of hard-deleted tasks: `owner_id`, `calendar_event_uid`,
+created_at. The trash purge records a tombstone before removing a task row that
+still carries a CalDAV identity; the next sync deletes the event and removes
+the tombstone. Failed deletions keep the tombstone for retry.
 
 ---
 
@@ -408,10 +416,10 @@ Phase 3b implementation notes (push sync + sync button, built):
 - **Sync state writes never touch `updated_at`** (`save_sync_state`), otherwise
   every task would look dirty after each sync.
 - **Deletes**: events of tasks that are no longer syncable (completed,
-  unscheduled) are deleted and their identity cleared. Tasks deleted in the app
-  leave orphan events in iCloud — v1 has no tombstones, and only events whose
-  task row still exists are ever deleted, so foreign events on the same
-  calendar are never touched.
+  unscheduled, trashed) are deleted and their identity cleared. Hard-deleted
+  tasks (the 30-day purge) are covered by tombstones (issue #9, see below).
+  Only events whose identity the app recorded are ever deleted, so foreign
+  events on the same calendar are never touched.
 - **VEVENT**: `UID` = stored uuid, `DTSTAMP` = now UTC, all-day →
   `DTSTART;VALUE=DATE` on the user's local day (client sends
   `getTimezoneOffset()`), timed → UTC `DATE-TIME`; `SUMMARY` = title,
@@ -451,8 +459,8 @@ Phase 3b implementation notes (push sync + sync button, built):
 - **Sync**: trashed tasks leave `list_syncable_tasks` (own stamp or trashed
   project) but stay in `list_synced_tasks`, so the next sync deletes their
   calendar events and clears the identity; a restored task is re-created on the
-  next sync. This covers the orphan-event case for trashed rows; issue #9
-  (tombstones) remains open for other deletion paths.
+  next sync. The purge additionally records tombstones (issue #9) for purged
+  tasks that still carry an event identity.
 - **Export** still includes trashed rows (a backup is complete); the import
   (issue #14) decides how to treat them.
 - **UI**: own `/trash` view (nav entry) with the `TrashList` component — restore
@@ -460,6 +468,26 @@ Phase 3b implementation notes (push sync + sync button, built):
   page and task detail use the shared `dangerButtonClass` and close/navigate
   before the mutation runs (the detail query would 404 on the invalidation
   refetch while still mounted).
+
+### Automatic sync + tombstones (issues #7/#9, implemented)
+
+- **Background task**: a lifespan startup hook (`lifespan/startup/calendar_sync.py`)
+  starts an asyncio loop that syncs every owner with a calendar connection once
+  at API start and then every 30 minutes (fixed interval, per design review) —
+  independent of any open browser. A shutdown hook cancels the task before the
+  engine is disposed. Reports go to the API log only; the manual sync button
+  keeps its UI report.
+- **Timezone for automatic runs**: the client sends its JS `getTimezoneOffset()`
+  with every manual sync; the sync persists it on the connection
+  (`utc_offset_minutes`). Automatic runs reuse the stored value so all-day
+  plannings land on the same local day.
+- **Tombstones**: the trash purge records a `calendar_tombstones` row for every
+  purged task that still carries a `calendar_event_uid` (before the row is
+  hard-deleted). The sync deletes those events after the synced-tasks loop and
+  removes the tombstone; a failed deletion keeps it for the next run and
+  counts as failed (error entry with `task_id: null`, title = event uid).
+  This closes the orphan-event gap for the purge path; only recorded
+  identities are ever deleted.
 
 ## 9. Phase 4 — multi-user design notes
 
@@ -503,3 +531,8 @@ Resolved during design review:
    tasks, notes (habits keep hard delete, categories stay untrashable); the sync
    treats trashed tasks as deleted (event removed on next sync, recreated on
    restore); automatic final deletion after 30 days.
+10. Automatic sync + tombstones (issues #7/#9) — the periodic sync runs as an API
+    background task (start + fixed 30-minute interval, independent of open
+    browsers), reports go to the log only; the client timezone is persisted on
+    the connection at every manual sync and reused by automatic runs; tombstones
+    cover hard-deleted (purged) tasks so their iCloud events are still deleted.
