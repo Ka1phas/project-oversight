@@ -10,11 +10,13 @@ import {
   categoriesQuery,
   linksQuery,
   projectsQuery,
+  subtasksQuery,
   taskNotesQuery,
   taskQuery,
   taskPriorities,
   taskStatuses,
   useCreateLink,
+  useCreateSubtask,
   useCreateTaskNote,
   useDeleteLink,
   useDeleteNote,
@@ -28,6 +30,7 @@ import { CategoryBadge } from "@/components/category-badge";
 import { LinkList } from "@/components/link-list";
 import { NoteList } from "@/components/note-list";
 import { RecurrenceSection } from "@/components/recurrence-section";
+import { SubtaskList } from "@/components/subtask-list";
 import { ErrorNote, Field, Modal, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
 import { combineScheduled, formatDate, fromDateInput, splitScheduled, toDateInput } from "@/lib/dates";
@@ -39,6 +42,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const task = useQuery(taskQuery(taskId));
   const notes = useQuery(taskNotesQuery(taskId));
   const links = useQuery(linksQuery({ taskId }));
+  const subtasks = useQuery(subtasksQuery(taskId));
   const projects = useQuery(projectsQuery());
   const categories = useQuery(categoriesQuery);
 
@@ -48,6 +52,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
   const deleteTask = useDeleteTask();
   const createNote = useCreateTaskNote();
   const createLink = useCreateLink();
+  const createSubtask = useCreateSubtask();
   const updateLink = useUpdateLink();
   const deleteLink = useDeleteLink();
 
@@ -165,6 +170,25 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
     updateLink.mutateAsync({ id, body: draft }).then(() => undefined);
 
   const deleteLinkById = (id: string) => deleteLink.mutateAsync(id).then(() => undefined);
+
+  // Issue #12: subtask checklist. Toggles and deletes reuse the task mutations;
+  // their ["tasks"] prefix invalidation refreshes the checklist.
+  const toggleSubtask = (id: string, done: boolean) =>
+    updateTask.mutateAsync({ id, body: { status: done ? "done" : "todo" } }).then(() => undefined);
+  const deleteSubtask = (id: string) => deleteTask.mutateAsync(id).then(() => undefined);
+  const addSubtask = async (title: string) => {
+    setError(null);
+    try {
+      await createSubtask.mutateAsync({ taskId, title });
+    } catch (cause) {
+      setError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+  const subtaskBusyId = updateTask.isPending
+    ? (updateTask.variables?.id ?? null)
+    : deleteTask.isPending
+      ? (deleteTask.variables ?? null)
+      : null;
 
   const addLink = async () => {
     if (linkUrl.trim() === "") {
@@ -286,6 +310,19 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
         </Field>
 
         <RecurrenceSection task={data} onSeriesChanged={onClose} />
+
+        <section>
+          <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">
+            {t("tasks.subtasks")}
+          </h3>
+          <SubtaskList
+            items={subtasks.data ?? []}
+            onToggle={(id, done) => void toggleSubtask(id, done)}
+            onDelete={(id) => void deleteSubtask(id)}
+            onAdd={(title) => void addSubtask(title)}
+            busyId={subtaskBusyId}
+          />
+        </section>
 
         <section>
           <h3 className="mb-2 text-sm font-semibold text-gray-700 dark:text-gray-300">{t("tasks.notes")}</h3>

@@ -704,6 +704,18 @@ export type StatsOut = {
 };
 
 /**
+ * SubtaskCreate
+ *
+ * Issue #12: a checklist item — only a title; everything else is inherited.
+ */
+export type SubtaskCreate = {
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * SyncErrorOut
  */
 export type SyncErrorOut = {
@@ -841,6 +853,10 @@ export type TaskOut = {
      * Instructions
      */
     instructions: string | null;
+    /**
+     * Parent Id
+     */
+    parent_id: string | null;
     /**
      * Position
      */
@@ -2682,6 +2698,68 @@ export type SetTaskRecurrenceResponses = {
 };
 
 export type SetTaskRecurrenceResponse = SetTaskRecurrenceResponses[keyof SetTaskRecurrenceResponses];
+
+export type ListSubtasksData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/subtasks';
+};
+
+export type ListSubtasksErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListSubtasksError = ListSubtasksErrors[keyof ListSubtasksErrors];
+
+export type ListSubtasksResponses = {
+    /**
+     * Response List Subtasks
+     *
+     * Successful Response
+     */
+    200: Array<TaskOut>;
+};
+
+export type ListSubtasksResponse = ListSubtasksResponses[keyof ListSubtasksResponses];
+
+export type CreateSubtaskData = {
+    body: SubtaskCreate;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/subtasks';
+};
+
+export type CreateSubtaskErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type CreateSubtaskError = CreateSubtaskErrors[keyof CreateSubtaskErrors];
+
+export type CreateSubtaskResponses = {
+    /**
+     * Successful Response
+     */
+    201: TaskOut;
+};
+
+export type CreateSubtaskResponse = CreateSubtaskResponses[keyof CreateSubtaskResponses];
 
 export type GetTodayData = {
     body?: never;

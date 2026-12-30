@@ -44,8 +44,10 @@ import {
   listProjects,
   listProjectNotes,
   listTasks,
+  listSubtasks,
   listTaskNotes,
   listTrash,
+  createSubtask,
   moveTask,
   restoreTrashItem,
   saveCalendarConnection,
@@ -126,6 +128,7 @@ export const keys = {
   categories: ["categories"] as const,
   tasks: ["tasks"] as const,
   task: (id: string) => ["tasks", id] as const,
+  subtasks: (taskId: string) => ["tasks", taskId, "subtasks"] as const,
   taskNotes: (taskId: string) => ["tasks", taskId, "notes"] as const,
   links: ["links"] as const,
   calendar: ["calendar"] as const,
@@ -578,5 +581,23 @@ export const useRestoreTrashItem = () => {
         keys.calendar,
         keys.search,
       ),
+  });
+};
+
+/* Issue #12: subtask checklists. Toggles and deletes reuse useUpdateTask /
+   useDeleteTask — their ["tasks"] prefix invalidation refreshes the list. */
+
+export const subtasksQuery = (taskId: string) =>
+  queryOptions({
+    queryKey: keys.subtasks(taskId),
+    queryFn: () => unwrap(listSubtasks({ path: { task_id: taskId }, throwOnError: true })),
+  });
+
+export const useCreateSubtask = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ taskId, title }: { taskId: string; title: string }) =>
+      unwrap(createSubtask({ path: { task_id: taskId }, body: { title }, throwOnError: true })),
+    onSuccess: (_data, { taskId }) => invalidate(keys.subtasks(taskId), keys.tasks),
   });
 };

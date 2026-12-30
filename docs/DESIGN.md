@@ -109,6 +109,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | scheduled_at | timestamptz, nullable | planned moment — feeds the calendar view and phase-3 sync |
 | recurrence_rule_id | UUID FK recurrence_rules, nullable | phase 2 |
 | recurrence_parent_id | UUID FK tasks, nullable | phase 2: instance generated from a recurring task |
+| parent_id | UUID FK tasks (ON DELETE CASCADE), nullable, indexed | issue #12: subtask — checklist item living only in the parent's detail view |
 | calendar_event_uid / calendar_etag / calendar_synced_at | str / str / timestamptz, nullable | phase 3b: CalDAV sync identity; `calendar_synced_at` holds the task's `updated_at` at the last successful push (change detection — sync skips tasks whose `updated_at` has not moved past it, after verifying the event still exists unmodified via GET) |
 | created_at / updated_at / completed_at | timestamptz | |
 | duration_minutes | int, nullable | issue #8: own event duration for the calendar sync; NULL = default (1 h timed, all-day ignores it); series instances inherit it from the template |
@@ -192,6 +193,7 @@ messages (see §7).
 | `GET/POST /api/tasks`, `GET/PATCH/DELETE /api/tasks/{id}` | task CRUD; list filters: `project_id`, `status`, `category_id`, `priority`, `due_before/after`, `scheduled_before/after` |
 | `PATCH /api/tasks/{id}/position` | kanban move: `{status, position}` — called on drag-and-drop |
 | `GET/POST /api/tasks/{id}/notes`, `PATCH/DELETE /api/notes/{id}` | progress comments |
+| `GET/POST /api/tasks/{id}/subtasks` | issue #12: subtask checklist — list and create (title only; project/category inherited, one level enforced) |
 | `GET /api/trash`, `POST /api/trash/{kind}/{id}/restore` | issue #13: trash list (purges rows older than 30 days on read) and restore; `kind` is `project`/`task`/`note`. The `DELETE` endpoints above are soft deletes since issue #13 |
 | `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
 | `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
@@ -470,6 +472,27 @@ Phase 3b implementation notes (push sync + sync button, built):
   before the mutation runs (the detail query would 404 on the invalidation
   refetch while still mounted).
 
+### Subtasks (issue #12, implemented)
+
+- **Model**: `tasks.parent_id` (self-FK, ON DELETE CASCADE, indexed). One level
+  enforced at the API (`subtask_one_level`); subtasks are created via
+  `POST /api/tasks/{id}/subtasks` with a title only — project/category are
+  inherited, status starts at `todo`, position appends to the sibling order.
+- **Visibility**: subtasks appear only in the parent's detail checklist
+  (`SubtaskList` component: progress «done/total», toggle via the normal task
+  patch, delete via the normal task delete, add input). Every list, board,
+  today, calendar, search and the sync filter them out (`parent_id IS NULL`);
+  `get_task` still finds them so the checklist can patch/delete them.
+- **Guards**: planning patches (`scheduled_at`, `scheduled_all_day`, `due_date`,
+  `duration_minutes`) and recurrence on a subtask answer 400
+  (`subtask_no_planning` / `subtask_no_recurrence`).
+- **Trash chain**: the visibility expressions unroll the two-level parent chain
+  (aliased self-join in `_visibility.py`); a trashed parent hides its subtasks,
+  individually stamped subtasks stay hidden after a parent restore, and the
+  purge takes subtasks with their expired parent as a package.
+- **No auto-done** (design review): the parent's status stays manual; the
+  checklist only displays progress.
+
 ### Automatic sync + tombstones (issues #7/#9, implemented)
 
 - **Background task**: a lifespan startup hook (`lifespan/startup/calendar_sync.py`)
@@ -541,3 +564,10 @@ Resolved during design review:
     7 days); the sync uses it as DTEND for timed plannings, NULL keeps the
     one-hour default, all-day plannings ignore it; series instances inherit the
     template's duration; edited in the task detail form.
+12. Subtasks (issue #12) — one level only; pure checklist items visible solely
+    in the parent's detail view (progress «done/total», toggle, add, delete);
+    they inherit project/category, carry no own planning (API rejects
+    scheduled/due/duration patches and recurrence on them), stay out of every
+    list, board, today, calendar, search and the sync; they hide with the parent
+    in the trash chain and are purged with it as a package. Known v1 limitation:
+    checklists do not copy to new series instances.

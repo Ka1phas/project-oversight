@@ -1,10 +1,13 @@
-"""Visibility expressions for the trash (issue #13).
+"""Visibility expressions for the trash (issue #13) and subtasks (issue #12).
 
 An entity is visible when it carries no ``deleted_at`` stamp of its own AND no
-ancestor is trashed: tasks hide with their project, notes with their project
-and/or task, links with their project and/or task. Restoring an ancestor makes
-the whole package reappear; an individually stamped child keeps its own stamp
-and stays hidden.
+ancestor is trashed: tasks hide with their project and — since issue #12 —
+with their parent task (subtasks), notes with their project and/or task, links
+with their project and/or task. Restoring an ancestor makes the whole package
+reappear; an individually stamped child keeps its own stamp and stays hidden.
+
+Subtasks are one level deep (enforced at the API), so the parent chain is at
+most two tasks long; the expressions below unroll exactly that.
 
 Links carry no stamp of their own — they are not individually trashable; they
 hide with their parent (issue #13).
@@ -13,7 +16,7 @@ hide with their parent (issue #13).
 from typing import Any
 
 from sqlalchemy import and_, or_
-from sqlalchemy.orm import InstrumentedAttribute
+from sqlalchemy.orm import InstrumentedAttribute, aliased
 from sqlmodel import select
 
 from db.models.links import Link
@@ -31,18 +34,48 @@ def project_trashed(project_id_column: InstrumentedAttribute[Any]) -> Any:
     )
 
 
+def _task_row_trashed(task: Any) -> Any:
+    """Trash condition for one task row: own stamp or its project trashed."""
+    return or_(
+        task.deleted_at.is_not(None),
+        and_(task.project_id.is_not(None), project_trashed(task.project_id)),
+    )
+
+
 def task_trashed(task_id_column: InstrumentedAttribute[Any]) -> Any:
-    """EXISTS subquery: the referenced task is trashed or its project is."""
+    """EXISTS subquery: the referenced task is trashed, its project is, or its
+    parent task is (subtasks hide with the parent, issue #12)."""
+    parent = aliased(Task)
+    parent_trashed = (
+        select(parent).where(parent.id == Task.parent_id, _task_row_trashed(parent)).exists()
+    )
     return (
         select(Task)
         .where(
             Task.id == task_id_column,
             or_(
-                Task.deleted_at.is_not(None),
-                and_(Task.project_id.is_not(None), project_trashed(Task.project_id)),
+                _task_row_trashed(Task),
+                and_(Task.parent_id.is_not(None), parent_trashed),
             ),
         )
         .exists()
+    )
+
+
+def task_ancestors_ok() -> Any:
+    """SQL expression: a task row's ancestors (project, parent task) are not trashed."""
+    parent = aliased(Task)
+    parent_ok = or_(
+        Task.parent_id.is_(None),
+        ~(
+            select(parent)
+            .where(parent.id == Task.parent_id, _task_row_trashed(parent))
+            .exists()
+        ),
+    )
+    return and_(
+        or_(Task.project_id.is_(None), ~project_trashed(Task.project_id)),
+        parent_ok,
     )
 
 
@@ -52,11 +85,8 @@ def project_visible() -> Any:
 
 
 def task_visible() -> Any:
-    """SQL expression: a task row is visible (no own stamp, project not trashed)."""
-    return and_(
-        Task.deleted_at.is_(None),
-        or_(Task.project_id.is_(None), ~project_trashed(Task.project_id)),
-    )
+    """SQL expression: a task row is visible (no own stamp, ancestors not trashed)."""
+    return and_(Task.deleted_at.is_(None), task_ancestors_ok())
 
 
 def note_visible() -> Any:

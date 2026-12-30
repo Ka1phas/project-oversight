@@ -11,6 +11,10 @@ instances carry ``recurrence_parent_id`` pointing at the template. Phase 3 added
 the ``calendar_event_*`` sync columns: the CalDAV event identity (``uid``/``etag``)
 and ``calendar_synced_at``, the ``updated_at`` value at the last successful push
 — sync skips tasks whose ``updated_at`` has not moved past it.
+
+Issue #12 added ``parent_id``: a task with a parent is a subtask — a checklist
+item that lives only inside its parent's detail view (one level, no own
+planning, hidden from every list, board, today, calendar and the sync).
 """
 
 import uuid
@@ -50,6 +54,10 @@ class Task(SQLModel, table=True):
     # Phase 2: recurrence. Template tasks carry a rule; instances point at their template.
     recurrence_rule_id: uuid.UUID | None = Field(default=None, foreign_key="recurrence_rules.id", ondelete="SET NULL")
     recurrence_parent_id: uuid.UUID | None = Field(default=None, foreign_key="tasks.id", ondelete="SET NULL")
+    # Issue #12: subtasks. One level only (enforced at the API); the parent
+    # hard-delete cascades in the DB, and the trash purge removes the package
+    # explicitly. Subtasks hide with their parent via the visibility chain.
+    parent_id: uuid.UUID | None = Field(default=None, foreign_key="tasks.id", ondelete="CASCADE", index=True)
     # Phase 3b: CalDAV sync identity. Never set for series (templates/instances
     # are excluded from sync in v1). calendar_synced_at holds the updated_at
     # value at the last successful push — NOT a sync timestamp — so editing the
