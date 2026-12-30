@@ -217,10 +217,11 @@ async def move_task(task_id: UUID, payload: TaskPosition, session: SessionDep, u
     return TaskOut.model_validate(await task_accessors.save(session, task))
 
 
-@router.delete("/{task_id}", operation_id="delete_task", status_code=204, summary="Delete a task")
+@router.delete("/{task_id}", operation_id="delete_task", status_code=204, summary="Move a task to the trash")
 async def delete_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
-    # Notes and links referencing the task keep existing; their task reference is
-    # ON DELETE SET NULL.
+    # Soft delete (issue #13): the task is stamped and hides; its notes and links
+    # hide with it via the parent chain. The sync treats it as deleted and removes
+    # its calendar event on the next run. Restore brings everything back.
     await task_accessors.delete(session, await _owned_task(session, user, task_id))
     return Response(status_code=204)
 

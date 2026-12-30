@@ -14,6 +14,9 @@ export const buttonClass =
 export const secondaryButtonClass =
   "rounded-md border border-gray-300 px-3 py-2 text-sm font-medium text-gray-700 hover:bg-gray-50 dark:border-gray-600 dark:text-gray-200 dark:hover:bg-gray-800";
 
+export const dangerButtonClass =
+  "rounded-md border border-red-300 px-3 py-2 text-sm font-medium text-red-700 hover:bg-red-50 disabled:opacity-50 dark:border-red-800 dark:text-red-300 dark:hover:bg-red-950";
+
 export const Field = ({ label, children }: { label: string; children: ReactNode }) => (
   <label className="block">
     <span className="mb-1 block text-sm font-medium text-gray-700 dark:text-gray-300">{label}</span>

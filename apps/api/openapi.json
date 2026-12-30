@@ -1993,6 +1993,47 @@
         "title": "TodayOut",
         "type": "object"
       },
+      "TrashItemOut": {
+        "properties": {
+          "deleted_at": {
+            "format": "date-time",
+            "title": "Deleted At",
+            "type": "string"
+          },
+          "expires_at": {
+            "format": "date-time",
+            "title": "Expires At",
+            "type": "string"
+          },
+          "id": {
+            "format": "uuid",
+            "title": "Id",
+            "type": "string"
+          },
+          "kind": {
+            "enum": [
+              "project",
+              "task",
+              "note"
+            ],
+            "title": "Kind",
+            "type": "string"
+          },
+          "title": {
+            "title": "Title",
+            "type": "string"
+          }
+        },
+        "required": [
+          "kind",
+          "id",
+          "title",
+          "deleted_at",
+          "expires_at"
+        ],
+        "title": "TrashItemOut",
+        "type": "object"
+      },
       "UserOut": {
         "properties": {
           "created_at": {
@@ -3371,7 +3412,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete a note",
+        "summary": "Move a note to the trash",
         "tags": [
           "notes"
         ]
@@ -3596,7 +3637,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete a project",
+        "summary": "Move a project to the trash",
         "tags": [
           "projects"
         ]
@@ -4259,7 +4300,7 @@
             "description": "Validation Error"
           }
         },
-        "summary": "Delete a task",
+        "summary": "Move a task to the trash",
         "tags": [
           "tasks"
         ]
@@ -4688,6 +4729,81 @@
         "summary": "Open tasks and due habits for the user's today",
         "tags": [
           "today"
+        ]
+      }
+    },
+    "/api/trash": {
+      "get": {
+        "operationId": "list_trash",
+        "responses": {
+          "200": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "items": {
+                    "$ref": "#/components/schemas/TrashItemOut"
+                  },
+                  "title": "Response List Trash",
+                  "type": "array"
+                }
+              }
+            },
+            "description": "Successful Response"
+          }
+        },
+        "summary": "List trashed items (purges expired rows first)",
+        "tags": [
+          "trash"
+        ]
+      }
+    },
+    "/api/trash/{kind}/{item_id}/restore": {
+      "post": {
+        "operationId": "restore_trash_item",
+        "parameters": [
+          {
+            "in": "path",
+            "name": "kind",
+            "required": true,
+            "schema": {
+              "enum": [
+                "project",
+                "task",
+                "note"
+              ],
+              "title": "Kind",
+              "type": "string"
+            }
+          },
+          {
+            "in": "path",
+            "name": "item_id",
+            "required": true,
+            "schema": {
+              "format": "uuid",
+              "title": "Item Id",
+              "type": "string"
+            }
+          }
+        ],
+        "responses": {
+          "204": {
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Restore one trashed item",
+        "tags": [
+          "trash"
         ]
       }
     }

@@ -17,6 +17,7 @@ from sqlmodel import select
 
 from db.accessors import recurrence_rules as rule_accessors
 from db.accessors._ilike import ilike_pattern
+from db.accessors._visibility import task_visible
 from db.models.recurrence_rules import RecurrenceRule
 from db.models.tasks import Task
 from db.models.users import utcnow
@@ -36,7 +37,7 @@ async def list_tasks(
     limit: int = 50,
     offset: int = 0,
 ) -> Sequence[Task]:
-    stmt = select(Task).where(Task.owner_id == owner_id)
+    stmt = select(Task).where(Task.owner_id == owner_id, task_visible())
     if not include_templates:
         # Series templates stay out of boards and lists; instances are ordinary tasks.
         stmt = stmt.where(Task.recurrence_rule_id.is_(None))
@@ -70,6 +71,7 @@ async def search_tasks(
         select(Task)
         .where(
             Task.owner_id == owner_id,
+            task_visible(),
             Task.recurrence_rule_id.is_(None),
             or_(
                 Task.title.ilike(pattern, escape="\\"),
@@ -101,7 +103,7 @@ async def list_calendar_tasks(
     end = datetime.combine(to_date + timedelta(days=1), time.min, tzinfo=tz).astimezone(timezone.utc)
     stmt = (
         select(Task)
-        .where(Task.owner_id == owner_id)
+        .where(Task.owner_id == owner_id, task_visible())
         .where(
             (Task.scheduled_at >= start)
             & (Task.scheduled_at < end)
@@ -125,7 +127,7 @@ async def next_position(session: AsyncSession, owner_id: UUID, status: str) -> f
 
 
 async def list_all_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
-    """Every task incl. series templates, unpaginated — for the data export (phase 2.5 R8)."""
+    """Every task incl. series templates and trashed, unpaginated — for the data export."""
     result = await session.execute(
         select(Task).where(Task.owner_id == owner_id).order_by(Task.created_at)
     )
@@ -137,11 +139,14 @@ async def list_syncable_tasks(session: AsyncSession, owner_id: UUID) -> Sequence
 
     Series are excluded in v1 per the design review — both templates
     (``recurrence_rule_id``) and their instances (``recurrence_parent_id``).
+    Trashed tasks (own stamp or trashed project) are excluded too: the sync
+    treats the trash as deleted and removes their events (issue #13).
     """
     stmt = (
         select(Task)
         .where(
             Task.owner_id == owner_id,
+            task_visible(),
             Task.status != "done",
             Task.scheduled_at.is_not(None),
             Task.recurrence_rule_id.is_(None),
@@ -154,7 +159,11 @@ async def list_syncable_tasks(session: AsyncSession, owner_id: UUID) -> Sequence
 
 
 async def list_synced_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
-    """Tasks carrying a CalDAV event identity — candidates for event deletion."""
+    """Tasks carrying a CalDAV event identity — candidates for event deletion.
+
+    Deliberately UNFILTERED by trash visibility: trashed tasks must show up here
+    so the sync deletes their events (issue #13).
+    """
     stmt = (
         select(Task)
         .where(Task.owner_id == owner_id, Task.calendar_event_uid.is_not(None))
@@ -177,7 +186,7 @@ async def save_sync_state(session: AsyncSession, task: Task) -> Task:
 
 async def get_task(session: AsyncSession, owner_id: UUID, task_id: UUID) -> Task | None:
     result = await session.execute(
-        select(Task).where(Task.id == task_id, Task.owner_id == owner_id)
+        select(Task).where(Task.id == task_id, Task.owner_id == owner_id, task_visible())
     )
     return result.scalars().first()
 
@@ -201,7 +210,15 @@ async def save(session: AsyncSession, task: Task) -> Task:
 
 
 async def delete(session: AsyncSession, task: Task) -> None:
-    await session.delete(task)
+    """Soft-delete (issue #13): stamp ``deleted_at``; ``updated_at`` stays untouched.
+    The 30-day purge hard-deletes; the sync removes the calendar event meanwhile."""
+    task.deleted_at = utcnow()
+    await session.commit()
+
+
+async def restore(session: AsyncSession, task: Task) -> None:
+    """Clear the trash stamp; the task reappears (if its project is not trashed)."""
+    task.deleted_at = None
     await session.commit()
 
 
@@ -372,6 +389,7 @@ async def list_today(
         select(Task)
         .where(
             Task.owner_id == owner_id,
+            task_visible(),
             Task.recurrence_rule_id.is_(None),
             Task.status != "done",
             or_(

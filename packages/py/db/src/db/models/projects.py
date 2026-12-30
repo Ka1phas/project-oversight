@@ -32,6 +32,9 @@ class Project(SQLModel, table=True):
     image_mime: str | None = Field(default=None, max_length=50)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+    # Phase 2.6 (issue #13): trash. Set when the project is soft-deleted; the
+    # whole package (tasks, notes, links) hides with it via the parent chain.
+    deleted_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
 
     @property
     def has_image(self) -> bool:

@@ -24,3 +24,6 @@ class Note(SQLModel, table=True):
     body: str = Field(sa_type=Text)
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+    # Phase 2.6 (issue #13): trash. Set when the note is soft-deleted; notes of
+    # a trashed project or task hide via the parent chain without their own stamp.
+    deleted_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

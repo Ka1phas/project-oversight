@@ -143,12 +143,17 @@ def test_project_task_lifecycle(scratch_url: str) -> None:
                 response = await client.patch(f"/api/tasks/{task['id']}", json={"status": "todo"})
                 assert response.json()["completed_at"] is None
 
-                # Deleting the project leaves its tasks alive as standalone todos.
+                # Deleting the project moves the whole package to the trash (issue #13).
                 response = await client.delete(f"/api/projects/{project['id']}")
                 assert response.status_code == 204
                 response = await client.get(f"/api/tasks/{task['id']}")
+                assert response.status_code == 404
+                # Restore brings the package back.
+                response = await client.post(f"/api/trash/project/{project['id']}/restore")
+                assert response.status_code == 204
+                response = await client.get(f"/api/tasks/{task['id']}")
                 assert response.status_code == 200
-                assert response.json()["project_id"] is None
+                assert response.json()["project_id"] == project["id"]
         finally:
             await _dispose()
 
@@ -183,10 +188,14 @@ def test_notes_and_links(scratch_url: str) -> None:
                 response = await client.get("/api/links", params={"task_id": task["id"]})
                 assert [lnk["id"] for lnk in response.json()] == [link["id"]]
 
-                # Deleting the task sets the link's task reference to NULL, keeping the link.
+                # Deleting the task hides its links too (issue #13); restore brings them back.
                 await client.delete(f"/api/tasks/{task['id']}")
                 response = await client.get("/api/links")
-                assert response.json()[0]["task_id"] is None
+                assert response.json() == []
+                response = await client.post(f"/api/trash/task/{task['id']}/restore")
+                assert response.status_code == 204
+                response = await client.get("/api/links")
+                assert response.json()[0]["task_id"] == task["id"]
 
                 await client.delete(f"/api/notes/{note['id']}")
                 response = await client.get("/api/notes")
