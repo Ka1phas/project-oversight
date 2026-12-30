@@ -10,10 +10,12 @@ from pydantic import BaseModel, ConfigDict, Field
 from db.accessors import categories as category_accessors
 from db.accessors import notes as note_accessors
 from db.accessors import projects as project_accessors
+from db.accessors import task_dependencies as dependency_accessors
 from db.accessors import tasks as task_accessors
 from db.models.notes import Note
 from db.models.tasks import Task
 
+from ._blocked import attach_blocked
 from ._deps import CurrentUserDep, SessionDep
 from ._rrule import valid_rrule
 
@@ -81,6 +83,9 @@ class TaskOut(BaseModel):
     scheduled_at: datetime | None
     scheduled_all_day: bool
     duration_minutes: int | None
+    # Issue #15: titles of active blockers (visible and not done) — attached
+    # by the list/detail endpoints, empty for unblocked tasks.
+    blocked_by: list[str] = []
     completed_at: datetime | None
     recurrence_rule_id: UUID | None
     recurrence_parent_id: UUID | None
@@ -99,6 +104,19 @@ class SubtaskCreate(BaseModel):
     """Issue #12: a checklist item — only a title; everything else is inherited."""
 
     title: str = Field(min_length=1, max_length=300)
+
+
+class DependencyCreate(BaseModel):
+    """Issue #15: mark the task as blocked by another task."""
+
+    blocked_by_id: UUID
+
+
+class DependenciesOut(BaseModel):
+    """Both directions of a task's dependency edges (visible tasks only)."""
+
+    blocked_by: list[TaskOut]
+    blocking: list[TaskOut]
 
 
 class RecurrenceRuleOut(BaseModel):
@@ -181,7 +199,9 @@ async def list_tasks(
         limit=limit,
         offset=offset,
     )
-    return [TaskOut.model_validate(row) for row in rows]
+    outs = [TaskOut.model_validate(row) for row in rows]
+    await attach_blocked(session, outs)
+    return outs
 
 
 @router.post("", operation_id="create_task", status_code=201, summary="Create a task")
@@ -196,7 +216,9 @@ async def create_task(payload: TaskCreate, session: SessionDep, user: CurrentUse
 
 @router.get("/{task_id}", operation_id="get_task", summary="Get one task")
 async def get_task(task_id: UUID, session: SessionDep, user: CurrentUserDep) -> TaskOut:
-    return TaskOut.model_validate(await _owned_task(session, user, task_id))
+    out = TaskOut.model_validate(await _owned_task(session, user, task_id))
+    await attach_blocked(session, [out])
+    return out
 
 
 @router.get("/{task_id}/subtasks", operation_id="list_subtasks", summary="A task's subtask checklist")
@@ -222,6 +244,66 @@ async def create_subtask(
         raise HTTPException(status_code=400, detail="subtask_one_level")
     subtask = await task_accessors.create_subtask(session, user.id, parent, payload.title.strip())
     return TaskOut.model_validate(subtask)
+
+
+@router.get(
+    "/{task_id}/dependencies",
+    operation_id="list_task_dependencies",
+    summary="A task's dependency edges in both directions",
+)
+async def list_task_dependencies(
+    task_id: UUID, session: SessionDep, user: CurrentUserDep
+) -> DependenciesOut:
+    """Issue #15: visible blockers and blocked tasks of one task."""
+    await _owned_task(session, user, task_id)
+    blocked_by, blocking = await dependency_accessors.list_for_task(session, task_id)
+    return DependenciesOut(
+        blocked_by=[TaskOut.model_validate(row) for row in blocked_by],
+        blocking=[TaskOut.model_validate(row) for row in blocking],
+    )
+
+
+@router.post(
+    "/{task_id}/dependencies",
+    operation_id="add_task_dependency",
+    status_code=201,
+    summary="Mark a task as blocked by another task",
+)
+async def add_task_dependency(
+    task_id: UUID, payload: DependencyCreate, session: SessionDep, user: CurrentUserDep
+) -> TaskOut:
+    """Issue #15: add a "blocked by" edge, with self/cycle/subtask guards."""
+    task = await _owned_task(session, user, task_id)
+    blocker = await _owned_task(session, user, payload.blocked_by_id)
+    if task.id == blocker.id:
+        raise HTTPException(status_code=400, detail="dependency_self")
+    if task.parent_id is not None or blocker.parent_id is not None:
+        raise HTTPException(status_code=400, detail="dependency_subtask")
+    if await dependency_accessors.get_edge(session, task.id, blocker.id) is not None:
+        raise HTTPException(status_code=400, detail="dependency_exists")
+    if await dependency_accessors.would_create_cycle(session, task.id, blocker.id):
+        raise HTTPException(status_code=400, detail="dependency_cycle")
+    await dependency_accessors.add(session, task.id, blocker.id)
+    out = TaskOut.model_validate(task)
+    await attach_blocked(session, [out])
+    return out
+
+
+@router.delete(
+    "/{task_id}/dependencies/{blocked_by_id}",
+    operation_id="remove_task_dependency",
+    status_code=204,
+    summary="Remove a blocked-by edge",
+)
+async def remove_task_dependency(
+    task_id: UUID, blocked_by_id: UUID, session: SessionDep, user: CurrentUserDep
+) -> Response:
+    """Issue #15: remove one edge; 404 when it does not exist."""
+    await _owned_task(session, user, task_id)
+    removed = await dependency_accessors.remove(session, task_id, blocked_by_id)
+    if not removed:
+        raise HTTPException(status_code=404, detail="dependency_not_found")
+    return Response(status_code=204)
 
 
 @router.patch("/{task_id}", operation_id="update_task", summary="Update a task")

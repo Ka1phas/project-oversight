@@ -9,6 +9,7 @@
 import { queryOptions, useMutation, useQueryClient } from "@tanstack/react-query";
 
 import {
+  addTaskDependency,
   checkInHabit,
   clearTaskRecurrence,
   completeTask,
@@ -47,8 +48,10 @@ import {
   listSubtasks,
   listTaskNotes,
   listTrash,
+  listTaskDependencies,
   createSubtask,
   moveTask,
+  removeTaskDependency,
   restoreTrashItem,
   saveCalendarConnection,
   search,
@@ -118,6 +121,7 @@ export interface TaskFilters {
   categoryId?: string;
   priority?: TaskPriority;
   includeTemplates?: boolean;
+  limit?: number;
 }
 
 export const keys = {
@@ -129,6 +133,7 @@ export const keys = {
   tasks: ["tasks"] as const,
   task: (id: string) => ["tasks", id] as const,
   subtasks: (taskId: string) => ["tasks", taskId, "subtasks"] as const,
+  dependencies: (taskId: string) => ["tasks", taskId, "dependencies"] as const,
   taskNotes: (taskId: string) => ["tasks", taskId, "notes"] as const,
   links: ["links"] as const,
   calendar: ["calendar"] as const,
@@ -179,6 +184,7 @@ export const tasksQuery = (filters?: TaskFilters) =>
             category_id: filters?.categoryId,
             priority: filters?.priority,
             include_templates: filters?.includeTemplates,
+            limit: filters?.limit,
           },
           throwOnError: true,
         }),
@@ -599,5 +605,44 @@ export const useCreateSubtask = () => {
     mutationFn: ({ taskId, title }: { taskId: string; title: string }) =>
       unwrap(createSubtask({ path: { task_id: taskId }, body: { title }, throwOnError: true })),
     onSuccess: (_data, { taskId }) => invalidate(keys.subtasks(taskId), keys.tasks),
+  });
+};
+
+/* Issue #15: task dependencies ("blocked by"). */
+
+export const dependenciesQuery = (taskId: string) =>
+  queryOptions({
+    queryKey: keys.dependencies(taskId),
+    queryFn: () => unwrap(listTaskDependencies({ path: { task_id: taskId }, throwOnError: true })),
+  });
+
+export const useAddDependency = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ taskId, blockedById }: { taskId: string; blockedById: string }) =>
+      unwrap(
+        addTaskDependency({
+          path: { task_id: taskId },
+          body: { blocked_by_id: blockedById },
+          throwOnError: true,
+        }),
+      ),
+    onSuccess: (_data, { taskId }) =>
+      invalidate(keys.dependencies(taskId), keys.tasks, keys.today),
+  });
+};
+
+export const useRemoveDependency = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ taskId, blockedById }: { taskId: string; blockedById: string }) =>
+      unwrap(
+        removeTaskDependency({
+          path: { task_id: taskId, blocked_by_id: blockedById },
+          throwOnError: true,
+        }),
+      ),
+    onSuccess: (_data, { taskId }) =>
+      invalidate(keys.dependencies(taskId), keys.tasks, keys.today),
   });
 };

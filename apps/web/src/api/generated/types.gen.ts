@@ -135,6 +135,34 @@ export type CredentialsIn = {
 };
 
 /**
+ * DependenciesOut
+ *
+ * Both directions of a task's dependency edges (visible tasks only).
+ */
+export type DependenciesOut = {
+    /**
+     * Blocked By
+     */
+    blocked_by: Array<TaskOut>;
+    /**
+     * Blocking
+     */
+    blocking: Array<TaskOut>;
+};
+
+/**
+ * DependencyCreate
+ *
+ * Issue #15: mark the task as blocked by another task.
+ */
+export type DependencyCreate = {
+    /**
+     * Blocked By Id
+     */
+    blocked_by_id: string;
+};
+
+/**
  * DependencyStatus
  */
 export type DependencyStatus = {
@@ -821,6 +849,10 @@ export type TaskCreate = {
  * TaskOut
  */
 export type TaskOut = {
+    /**
+     * Blocked By
+     */
+    blocked_by?: Array<string>;
     /**
      * Category Id
      */
@@ -2546,6 +2578,100 @@ export type CompleteTaskResponses = {
 };
 
 export type CompleteTaskResponse = CompleteTaskResponses[keyof CompleteTaskResponses];
+
+export type ListTaskDependenciesData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/dependencies';
+};
+
+export type ListTaskDependenciesErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ListTaskDependenciesError = ListTaskDependenciesErrors[keyof ListTaskDependenciesErrors];
+
+export type ListTaskDependenciesResponses = {
+    /**
+     * Successful Response
+     */
+    200: DependenciesOut;
+};
+
+export type ListTaskDependenciesResponse = ListTaskDependenciesResponses[keyof ListTaskDependenciesResponses];
+
+export type AddTaskDependencyData = {
+    body: DependencyCreate;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/dependencies';
+};
+
+export type AddTaskDependencyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type AddTaskDependencyError = AddTaskDependencyErrors[keyof AddTaskDependencyErrors];
+
+export type AddTaskDependencyResponses = {
+    /**
+     * Successful Response
+     */
+    201: TaskOut;
+};
+
+export type AddTaskDependencyResponse = AddTaskDependencyResponses[keyof AddTaskDependencyResponses];
+
+export type RemoveTaskDependencyData = {
+    body?: never;
+    path: {
+        /**
+         * Task Id
+         */
+        task_id: string;
+        /**
+         * Blocked By Id
+         */
+        blocked_by_id: string;
+    };
+    query?: never;
+    url: '/api/tasks/{task_id}/dependencies/{blocked_by_id}';
+};
+
+export type RemoveTaskDependencyErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RemoveTaskDependencyError = RemoveTaskDependencyErrors[keyof RemoveTaskDependencyErrors];
+
+export type RemoveTaskDependencyResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RemoveTaskDependencyResponse = RemoveTaskDependencyResponses[keyof RemoveTaskDependencyResponses];
 
 export type ListTaskNotesData = {
     body?: never;

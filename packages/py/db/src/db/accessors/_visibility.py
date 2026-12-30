@@ -84,6 +84,18 @@ def project_visible() -> Any:
     return Project.deleted_at.is_(None)
 
 
+def top_level_task_visible(task: Any) -> Any:
+    """Visibility for a top-level task entity (own stamp + project chain).
+
+    For aliased task entities in joins — subtasks never appear there because
+    the API keeps them out of dependencies (issue #15).
+    """
+    return and_(
+        task.deleted_at.is_(None),
+        or_(task.project_id.is_(None), ~project_trashed(task.project_id)),
+    )
+
+
 def task_visible() -> Any:
     """SQL expression: a task row is visible (no own stamp, ancestors not trashed)."""
     return and_(Task.deleted_at.is_(None), task_ancestors_ok())
