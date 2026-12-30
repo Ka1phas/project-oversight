@@ -32,7 +32,7 @@ A single place to:
 | Topic | Decision |
 |---|---|
 | Primary user | Single user in v1; multi-user-ready schema from day one |
-| Calendar | Apple Calendar via CalDAV — **one-way push** (app → iCloud), single user-picked calendar, `scheduled_at` only, no series; built in phase 3 |
+| Calendar | Apple Calendar via CalDAV — **one-way push** (app → iCloud), single user-picked calendar, `scheduled_at` only, series as native RRULE events (issue #10); built in phase 3 |
 | Recurring | Both: repeating tasks (auto-generated instances) and habit tracking |
 | Bilingual | UI chrome only (en/de); user content stays in the language it was written in |
 | v1 views | Kanban board, list/table, calendar view (internal dates, no provider sync yet) |
@@ -45,7 +45,7 @@ A single place to:
 | **1 — Core** | Users (seeded), projects, categories, tasks, notes, links, i18n foundation, projects list, project kanban board, global task list, calendar view of scheduled/due tasks, settings (language) | — | ✅ implemented |
 | **2 — Recurring & habits** | Repeating tasks with auto-generated instances, habits with check-ins and streaks | Phase 1 | ✅ implemented |
 | **2.5 — Quality of life** | Habit editing, note-delete/link-edit UI, quick capture on `/today`, dark-mode toggle, calendar week view, search, project archive filter, project grouping by category, JSON export, project images | Phase 2 | ✅ implemented (batches A, B, C) |
-| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | ✅ implemented — 3a connection, 3b push sync, automatic sync + tombstones (issues #7/#9); series sync (#10) open |
+| **3 — Apple Calendar sync** | CalDAV connection, one-way push of scheduled tasks to a single iCloud Calendar | Phase 1 (phase 2 for recurring-event mapping) | ✅ implemented — 3a connection, 3b push sync, automatic sync + tombstones (issues #7/#9), series sync via RRULE (issue #10) |
 | **4 — Multi-user** | Wire `owner_id` to platform gateway identity; accounts and per-user data isolation | Phase 1 | later |
 
 Phases 1 and 2 are implemented. Everything below marks its phase where relevant.
@@ -576,6 +576,38 @@ instance. Confirmed in design review:
   declaring `segment = "import"` (a flat `import.py` would be a Python
   keyword).
 
+### Series sync via RRULE (issue #10, implemented)
+
+Series templates now sync to iCloud as native recurring events, per the design
+review decisions:
+
+- **One series per template** — each visible series template pushes exactly one
+  all-day VEVENT with an RRULE; iCloud shows the repetition natively. The
+  template row carries the sync identity (`calendar_event_uid`/`etag`/
+  `calendar_synced_at`), so template edits (title, rule via `PUT .../recurrence`)
+  re-push through the normal change detection.
+- **All-day** — the app's occurrences carry no time of day (they spawn at
+  midnight UTC from `rule.start_date`), so series events are
+  `DTSTART;VALUE=DATE` + next-day `DTEND`, matching the app.
+- **DTSTART is the app's first occurrence** (dateutil semantics), not
+  `rule.start_date`: RFC 5545 always counts DTSTART as an occurrence, so only
+  this choice makes iCloud's expansion match the app's (e.g. start Monday with
+  `BYDAY=TU` → DTSTART is the Tuesday). `end_date` maps to an inclusive
+  date-form `UNTIL`, `count` to `COUNT`; RFC forbids both in one rule and the
+  UI never sets both — COUNT wins (API-only edge, app stays master).
+- **Instances stay out in v1** — single-instance edits (moved/deleted
+  occurrences) remain app-only; the drift vs. the iCloud series is the
+  documented known limitation. RECURRENCE-ID/EXDATE override support stays a
+  possible later upgrade. Habits are not synced (decision: tasks only).
+- **Lifecycle** — a synced one-off task that becomes a series keeps its event
+  UID and the PUT turns it into the series event; stopping a series removes
+  the series event (the template has no own planning) while the instances,
+  now one-off tasks, sync as individual events; trashing a template deletes
+  the series event; the purge tombstones it like any other task.
+- Templates whose rule yields no occurrence at all (unparseable or exhausted
+  before it starts) are not syncable: the sync reports `invalid_rrule` and the
+  deletion loop removes any existing event.
+
 ## 9. Phase 4 — multi-user design notes
 
 - No schema changes: every table already has `owner_id` and all queries are scoped.
@@ -645,3 +677,10 @@ Resolved during design review:
     `deleted_at` stamps; `owner_id` rewritten to the importing user so backups
     move between instances; calendar connections and tombstones deliberately
     not part of the backup.
+15. Series sync (issue #10) — one native all-day RRULE event per series
+    template (DTSTART = the app's first occurrence so iCloud's RFC expansion
+    matches the app's dateutil expansion; `end_date` → date-form UNTIL,
+    `count` → COUNT, COUNT wins if both are set); instances stay out in v1 —
+    single-instance edits are app-only and the drift is the documented known
+    limitation (RECURRENCE-ID/EXDATE a possible later upgrade); habits are not
+    synced.

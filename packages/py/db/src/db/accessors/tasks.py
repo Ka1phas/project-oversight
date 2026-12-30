@@ -161,6 +161,30 @@ async def list_syncable_tasks(session: AsyncSession, owner_id: UUID) -> Sequence
     return result.scalars().all()
 
 
+async def list_syncable_series(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
+    """Series templates the sync pushes as one recurring all-day event each (issue #10).
+
+    Only the template carries the series event; instances are deliberately
+    excluded in v1 — single-instance edits (moved/deleted occurrences) stay in
+    the app and are documented as known drift. Templates need no
+    ``scheduled_at``: the event's DTSTART comes from the rule's first
+    occurrence, not from the template's own planning.
+    """
+    stmt = (
+        select(Task)
+        .where(
+            Task.owner_id == owner_id,
+            task_visible(),
+            Task.parent_id.is_(None),
+            Task.status != "done",
+            Task.recurrence_rule_id.is_not(None),
+        )
+        .order_by(Task.created_at)
+    )
+    result = await session.execute(stmt)
+    return result.scalars().all()
+
+
 async def list_synced_tasks(session: AsyncSession, owner_id: UUID) -> Sequence[Task]:
     """Tasks carrying a CalDAV event identity — candidates for event deletion.
 
