@@ -22,6 +22,7 @@ from sqlalchemy.ext.asyncio import AsyncSession
 from sqlmodel import select
 
 from db.accessors._visibility import project_trashed, task_trashed
+from db.accessors import calendar_tombstones as tombstone_accessors
 from db.models.links import Link
 from db.models.notes import Note
 from db.models.projects import Project
@@ -151,6 +152,13 @@ async def purge_expired(
         )
     )
     counts["notes"] = result.rowcount  # type: ignore[assignment]
+
+    # Issue #9: before the task rows disappear, record tombstones for their
+    # calendar identities so the sync can still delete the iCloud events.
+    tasks_to_purge = await session.execute(select(Task).where(Task.id.in_(expired_tasks)))
+    counts["tombstones"] = await tombstone_accessors.record_for_tasks(
+        session, tasks_to_purge.scalars().all()
+    )
 
     result = await session.execute(sa_delete(Task).where(Task.id.in_(expired_tasks)))
     counts["tasks"] = result.rowcount  # type: ignore[assignment]

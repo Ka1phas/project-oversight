@@ -20,7 +20,9 @@ router = APIRouter(tags=["calendar"])
 
 
 class SyncErrorOut(BaseModel):
-    task_id: UUID
+    # None for tombstone deletions (issue #9): the task row is already gone,
+    # the title carries the event uid instead.
+    task_id: UUID | None = None
     title: str
     code: str
 

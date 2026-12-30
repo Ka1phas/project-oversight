@@ -153,7 +153,7 @@ export const CalendarConnection = () => {
             {report.errors.length > 0 && (
               <ul className="mt-1 text-xs text-red-600 dark:text-red-400">
                 {report.errors.map((syncError) => (
-                  <li key={syncError.task_id}>
+                  <li key={syncError.task_id ?? syncError.title}>
                     {syncError.title} ({syncError.code})
                   </li>
                 ))}
