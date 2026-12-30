@@ -13,6 +13,7 @@ import {
 } from "@/api/queries";
 import type { ProjectOut, ProjectStatus } from "@/api/queries";
 import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
+import { ImagePicker } from "@/components/image-picker";
 import { useT } from "@/i18n/locale";
 import { downscaleImage, projectImageUrl } from "@/lib/images";
 
@@ -41,6 +42,7 @@ export const ProjectForm = ({
   // Image state: a chosen file is downscaled immediately; the blob uploads on save.
   const [pendingImage, setPendingImage] = useState<Blob | null>(null);
   const [previewUrl, setPreviewUrl] = useState<string | null>(null);
+  const [imageName, setImageName] = useState<string | null>(null);
   const [imageBusy, setImageBusy] = useState(false);
 
   useEffect(() => {
@@ -73,6 +75,7 @@ export const ProjectForm = ({
     try {
       const blob = await downscaleImage(file);
       setPendingImage(blob);
+      setImageName(file.name);
       setPreviewUrl((previous) => {
         if (previous !== null) {
           URL.revokeObjectURL(previous);
@@ -94,6 +97,7 @@ export const ProjectForm = ({
     try {
       await deleteImage.mutateAsync(project.id);
       setPendingImage(null);
+      setImageName(null);
       setPreviewUrl((previous) => {
         if (previous !== null) {
           URL.revokeObjectURL(previous);
@@ -196,13 +200,10 @@ export const ProjectForm = ({
               <img src={shownImage} alt="" className="h-24 w-24 rounded-md object-cover" />
             )}
             <div className="flex flex-wrap items-center gap-2">
-              <input
-                type="file"
-                accept="image/jpeg,image/png,image/webp"
+              <ImagePicker
+                fileName={imageName}
                 disabled={imageBusy}
-                onChange={(event) => void onImageChosen(event.target.files?.[0])}
-                className="text-sm text-gray-600 dark:text-gray-300"
-                aria-label={t("projects.image")}
+                onFileChosen={(file) => void onImageChosen(file)}
               />
               {project?.has_image === true && previewUrl === null && (
                 <button
