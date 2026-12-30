@@ -38,6 +38,7 @@ import {
   getRecurrenceRule,
   getTask,
   getToday,
+  importData,
   listCategories,
   listHabitEntries,
   listHabits,
@@ -291,6 +292,18 @@ export const useExportData = () =>
   useMutation({
     mutationFn: () => unwrap(exportData({ throwOnError: true })),
   });
+
+/* Issue #14: the data import — the counterpart to the export. */
+
+export const useImportData = () => {
+  const queryClient = useQueryClient();
+  return useMutation({
+    mutationFn: (body: Record<string, unknown>) =>
+      unwrap(importData({ body, throwOnError: true })),
+    // The import restores the whole dataset: every cached query is stale.
+    onSuccess: () => queryClient.invalidateQueries(),
+  });
+};
 
 /* Phase 3a: the CalDAV connection (sync itself is phase 3b). */
 

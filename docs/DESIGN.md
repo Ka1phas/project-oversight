@@ -201,6 +201,7 @@ messages (see §7).
 | `GET/POST /api/tasks/{id}/subtasks` | issue #12: subtask checklist — list and create (title only; project/category inherited, one level enforced) |
 | `GET/POST /api/tasks/{id}/dependencies`, `DELETE /api/tasks/{id}/dependencies/{blocked_by_id}` | issue #15: dependency edges — list both directions, add (self/duplicate/cycle/subtask guards), remove |
 | `GET /api/trash`, `POST /api/trash/{kind}/{id}/restore` | issue #13: trash list (purges rows older than 30 days on read) and restore; `kind` is `project`/`task`/`note`. The `DELETE` endpoints above are soft deletes since issue #13 |
+| `GET /api/export`, `POST /api/import` | data backup (phase 2.5 R8) and restore (issue #14): the export dumps every table unpaginated + owner-scoped, images base64-encoded; the import accepts exactly that format into an **empty instance** — refuses while any data exists, validates every row up front with a problem report, and inserts everything in **one transaction** (all-or-nothing); trash stamps (`deleted_at`) are restored 1:1 |
 | `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
 | `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
 
@@ -338,7 +339,7 @@ generated client; optimistic updates for task moves and check-ins.
 | `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
 | `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
-| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export + import (issue #14); phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button, `ImportButton` |
 | `/trash` | issue #13: trash view — soft-deleted projects/tasks/notes with restore buttons and final-deletion dates; own view so a full trash never floods the settings | `TrashList` |
 
 Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
@@ -541,6 +542,40 @@ Phase 3b implementation notes (push sync + sync button, built):
   This closes the orphan-event gap for the purge path; only recorded
   identities are ever deleted.
 
+### Data import (issue #14, implemented)
+
+The counterpart to the export: backup restore and migration to a fresh
+instance. Confirmed in design review:
+
+- **Empty instance only** — the import refuses (`400 instance_not_empty`)
+  while any data table holds a row (checked across all owners); it never
+  touches existing data. A merge/replace strategy stays a possible future
+  upgrade.
+- **All or nothing** — every row is validated up front (with the SQLModel
+  models themselves, so the export's full dumps round-trip through the same
+  field constraints); all problems are reported at once
+  (`400 invalid_export: <table>[<i>].<field>: <msg> · …`, capped at 5).
+  Inserts then run in a single transaction in foreign-key order; any
+  database error (dangling reference, duplicate) rolls back everything.
+- **Trash 1:1** — `deleted_at` stamps travel with the rows, so the trash is
+  restored exactly as it was.
+- **Owner rewrite** — `owner_id` is set to the importing user on every row,
+  so a backup moves between instances whose seeded user ids differ.
+- **Tasks insert in topological batches** (flush between batches) so series
+  templates and subtask parents land before their children; a reference to a
+  task outside the backup, or a cycle, fails the import instead of silently
+  dropping the reference.
+- **Not imported**: `calendar_connections` (secrets — reconfigured after an
+  import) and `calendar_tombstones` (sync bookkeeping, rebuilt by the next
+  sync). The `user` key of the export is skipped (v1 seeds the default user).
+- **UI**: settings section next to the export — styled `ImportButton`
+  (hidden native input + app button + translated status text, the issue #16
+  pattern), an explicit «Start import» step, translated refusal headlines
+  with the server's row report shown raw beneath, and a full query
+  invalidation on success. The router lives in a `data_import/` package
+  declaring `segment = "import"` (a flat `import.py` would be a Python
+  keyword).
+
 ## 9. Phase 4 — multi-user design notes
 
 - No schema changes: every table already has `owner_id` and all queries are scoped.
@@ -604,3 +639,9 @@ Resolved during design review:
     or restoring a blocker re-blocks; the purge cascades edges away); badges in
     the task detail, tasks list and today; inline warning instead of
     confirm-dialogs when marking a blocked task done; subtasks never take part.
+14. Data import (issue #14) — empty instance only (never touches existing
+    data), all-or-nothing (up-front validation with a problem report, single
+    transaction, full rollback on error), trash restored 1:1 via the
+    `deleted_at` stamps; `owner_id` rewritten to the importing user so backups
+    move between instances; calendar connections and tombstones deliberately
+    not part of the backup.
