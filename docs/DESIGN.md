@@ -321,7 +321,8 @@ generated client; optimistic updates for task moves and check-ins.
 | `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
 | `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
-| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export, trash with restore (issue #13); phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button, `TrashList` |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
+| `/trash` | issue #13: trash view — soft-deleted projects/tasks/notes with restore buttons and final-deletion dates; own view so a full trash never floods the settings | `TrashList` |
 
 Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
 `<html>` (`@custom-variant dark` in `index.css`), not the media query. The choice
@@ -454,8 +455,11 @@ Phase 3b implementation notes (push sync + sync button, built):
   (tombstones) remains open for other deletion paths.
 - **Export** still includes trashed rows (a backup is complete); the import
   (issue #14) decides how to treat them.
-- **UI**: trash section in `/settings` (`TrashList` component) with restore
-  buttons and the final-deletion date per row.
+- **UI**: own `/trash` view (nav entry) with the `TrashList` component — restore
+  buttons and the final-deletion date per row. Delete buttons in the project
+  page and task detail use the shared `dangerButtonClass` and close/navigate
+  before the mutation runs (the detail query would 404 on the invalidation
+  refetch while still mounted).
 
 ## 9. Phase 4 — multi-user design notes
 

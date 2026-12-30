@@ -249,8 +249,13 @@ export const useDeleteProject = () => {
   return useMutation({
     mutationFn: (id: string) =>
       unwrap(deleteProject({ path: { project_id: id }, throwOnError: true })),
-    // The project's tasks become standalone todos: task lists and the calendar change too.
-    onSuccess: () => invalidate(keys.projects, keys.tasks, keys.calendar),
+    // Issue #13: the project and its package move to the trash — every view
+    // that could show them changes, and the trash list gains a row.
+    onSuccess: () =>
+      invalidate(keys.projects, keys.tasks, keys.links, keys.calendar, keys.today, keys.trash),
+    // A failed delete changed nothing server-side; refetch so the lists
+    // reconfirm the row is still there.
+    onError: () => invalidate(keys.projects, keys.tasks),
   });
 };
 
@@ -371,7 +376,9 @@ export const useDeleteTask = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => unwrap(deleteTask({ path: { task_id: id }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.links, keys.calendar, keys.today),
+    onSuccess: () =>
+      invalidate(keys.tasks, keys.links, keys.calendar, keys.today, keys.search, keys.trash),
+    onError: () => invalidate(keys.tasks),
   });
 };
 
@@ -406,7 +413,8 @@ export const useDeleteNote = () => {
   const invalidate = useInvalidate();
   return useMutation({
     mutationFn: (id: string) => unwrap(deleteNote({ path: { note_id: id }, throwOnError: true })),
-    onSuccess: () => invalidate(keys.tasks, keys.projects),
+    onSuccess: () => invalidate(keys.tasks, keys.projects, keys.search, keys.trash),
+    onError: () => invalidate(keys.tasks, keys.projects),
   });
 };
 

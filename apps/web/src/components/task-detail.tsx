@@ -28,7 +28,7 @@ import { CategoryBadge } from "@/components/category-badge";
 import { LinkList } from "@/components/link-list";
 import { NoteList } from "@/components/note-list";
 import { RecurrenceSection } from "@/components/recurrence-section";
-import { ErrorNote, Field, Modal, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
+import { ErrorNote, Field, Modal, buttonClass, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useLocale, useT } from "@/i18n/locale";
 import { combineScheduled, formatDate, fromDateInput, splitScheduled, toDateInput } from "@/lib/dates";
 
@@ -134,12 +134,15 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
     }
   };
 
-  const remove = async () => {
+  const remove = () => {
     if (!window.confirm(`${t("common.confirmDelete")} ${t("tasks.deleteHint")}`)) {
       return;
     }
-    await deleteTask.mutateAsync(taskId);
+    // Close first: the row is going to the trash, and the detail query would
+    // 404 on the invalidation refetch while this modal is still mounted.
     onClose();
+    // On failure no invalidation ran, so the task simply stays in every list.
+    void deleteTask.mutateAsync(taskId).catch(() => {});
   };
 
   const addNote = async () => {
@@ -326,7 +329,7 @@ export const TaskDetail = ({ taskId, onClose }: { taskId: string; onClose: () =>
         </section>
 
         <div className="flex items-center justify-between border-t border-gray-200 pt-4 dark:border-gray-700">
-          <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => void remove()}>
+          <button type="button" className={dangerButtonClass} onClick={remove}>
             {t("common.delete")}
           </button>
           <div className="flex items-center gap-3">

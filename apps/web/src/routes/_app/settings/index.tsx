@@ -4,9 +4,8 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { categoriesQuery, trashQuery, useCreateCategory, useDeleteCategory, useExportData, useRestoreTrashItem } from "@/api/queries";
+import { categoriesQuery, useCreateCategory, useDeleteCategory, useExportData } from "@/api/queries";
 import { CalendarConnection } from "@/components/calendar-connection";
-import { TrashList } from "@/components/trash-list";
 import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { locales } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/locale";
@@ -26,8 +25,6 @@ const SettingsPage = () => {
   const { theme, setTheme } = useTheme();
 
   const categories = useQuery(categoriesQuery);
-  const trash = useQuery(trashQuery);
-  const restoreTrashItem = useRestoreTrashItem();
   const createCategory = useCreateCategory();
   const deleteCategory = useDeleteCategory();
   const exportData = useExportData();
@@ -36,16 +33,6 @@ const SettingsPage = () => {
   const [color, setColor] = useState("#6366f1");
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
-  const [trashError, setTrashError] = useState<string | null>(null);
-
-  const restoreTrash = async (kind: "project" | "task" | "note", id: string) => {
-    setTrashError(null);
-    try {
-      await restoreTrashItem.mutateAsync({ kind, id });
-    } catch (cause) {
-      setTrashError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
-    }
-  };
 
   // R8: fetch the JSON backup and hand it to the browser as a download.
   const downloadExport = async () => {
@@ -155,17 +142,6 @@ const SettingsPage = () => {
             {t("settings.exportButton")}
           </button>
         </div>
-      </section>
-
-      <section className="flex flex-col gap-3">
-        <h2 className="text-lg font-medium">{t("settings.trash")}</h2>
-        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.trashHint")}</p>
-        {trashError !== null && <ErrorNote message={trashError} />}
-        <TrashList
-          items={trash.data ?? []}
-          onRestore={(kind, id) => void restoreTrash(kind, id)}
-          busyId={restoreTrashItem.isPending ? restoreTrashItem.variables?.id : null}
-        />
       </section>
 
       <section className="flex flex-col gap-3">

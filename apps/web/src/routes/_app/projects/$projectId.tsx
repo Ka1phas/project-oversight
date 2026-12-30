@@ -27,7 +27,7 @@ import { LinkList } from "@/components/link-list";
 import { NoteList } from "@/components/note-list";
 import { ProjectForm } from "@/components/project-form";
 import { TaskDetail } from "@/components/task-detail";
-import { ErrorNote, inputClass, secondaryButtonClass } from "@/components/ui";
+import { ErrorNote, dangerButtonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { useT } from "@/i18n/locale";
 import { projectImageUrl } from "@/lib/images";
 
@@ -67,12 +67,15 @@ const ProjectPage = () => {
   const data = project.data;
   const category = categories.data?.find((c) => c.id === data.category_id);
 
-  const remove = async () => {
+  const remove = () => {
     if (!window.confirm(`${t("common.confirmDelete")} ${t("projects.deleteHint")}`)) {
       return;
     }
-    await deleteProject.mutateAsync(projectId);
+    // Navigate first: the row is going to the trash, and the detail query
+    // would 404 on the invalidation refetch while this page is still mounted.
     void navigate({ to: "/projects" });
+    // On failure no invalidation ran, so the project simply stays in the list.
+    void deleteProject.mutateAsync(projectId).catch(() => {});
   };
 
   const addNote = async () => {
@@ -146,7 +149,7 @@ const ProjectPage = () => {
           <button type="button" className={secondaryButtonClass} onClick={() => setEditOpen(true)}>
             {t("common.edit")}
           </button>
-          <button type="button" className="text-sm text-red-600 hover:underline" onClick={() => void remove()}>
+          <button type="button" className={dangerButtonClass} onClick={remove}>
             {t("common.delete")}
           </button>
         </div>
