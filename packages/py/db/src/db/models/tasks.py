@@ -55,3 +55,6 @@ class Task(SQLModel, table=True):
     calendar_synced_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))
     created_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
     updated_at: datetime = Field(default_factory=utcnow, sa_type=DateTime(timezone=True))
+    # Phase 2.6 (issue #13): trash. Set when the task is soft-deleted; tasks of
+    # a trashed project hide via the parent chain without their own stamp.
+    deleted_at: datetime | None = Field(default=None, sa_type=DateTime(timezone=True))

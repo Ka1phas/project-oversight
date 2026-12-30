@@ -990,6 +990,32 @@ export type TodayOut = {
 };
 
 /**
+ * TrashItemOut
+ */
+export type TrashItemOut = {
+    /**
+     * Deleted At
+     */
+    deleted_at: string;
+    /**
+     * Expires At
+     */
+    expires_at: string;
+    /**
+     * Id
+     */
+    id: string;
+    /**
+     * Kind
+     */
+    kind: 'project' | 'task' | 'note';
+    /**
+     * Title
+     */
+    title: string;
+};
+
+/**
  * UserOut
  */
 export type UserOut = {
@@ -2678,3 +2704,55 @@ export type GetTodayResponses = {
 };
 
 export type GetTodayResponse = GetTodayResponses[keyof GetTodayResponses];
+
+export type ListTrashData = {
+    body?: never;
+    path?: never;
+    query?: never;
+    url: '/api/trash';
+};
+
+export type ListTrashResponses = {
+    /**
+     * Response List Trash
+     *
+     * Successful Response
+     */
+    200: Array<TrashItemOut>;
+};
+
+export type ListTrashResponse = ListTrashResponses[keyof ListTrashResponses];
+
+export type RestoreTrashItemData = {
+    body?: never;
+    path: {
+        /**
+         * Kind
+         */
+        kind: 'project' | 'task' | 'note';
+        /**
+         * Item Id
+         */
+        item_id: string;
+    };
+    query?: never;
+    url: '/api/trash/{kind}/{item_id}/restore';
+};
+
+export type RestoreTrashItemErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type RestoreTrashItemError = RestoreTrashItemErrors[keyof RestoreTrashItemErrors];
+
+export type RestoreTrashItemResponses = {
+    /**
+     * Successful Response
+     */
+    204: void;
+};
+
+export type RestoreTrashItemResponse = RestoreTrashItemResponses[keyof RestoreTrashItemResponses];

@@ -118,10 +118,11 @@ async def update_project(
     return ProjectOut.model_validate(await project_accessors.save(session, project))
 
 
-@router.delete("/{project_id}", operation_id="delete_project", status_code=204, summary="Delete a project")
+@router.delete("/{project_id}", operation_id="delete_project", status_code=204, summary="Move a project to the trash")
 async def delete_project(project_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
-    # Child tasks, notes and links keep existing: their parent reference is ON DELETE SET NULL,
-    # so a deleted project's tasks become standalone todos.
+    # Soft delete (issue #13): the project is stamped and hides with its whole
+    # package (tasks, notes, links hide via the parent chain). Restore brings
+    # everything back; the 30-day purge hard-deletes the package.
     await project_accessors.delete(session, await _owned_project(session, user, project_id))
     return Response(status_code=204)
 

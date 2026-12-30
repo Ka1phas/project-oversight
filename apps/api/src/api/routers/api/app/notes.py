@@ -59,8 +59,9 @@ async def update_note(note_id: UUID, payload: NotePatch, session: SessionDep, us
     return NoteOut.model_validate(await note_accessors.save(session, note))
 
 
-@router.delete("/{note_id}", operation_id="delete_note", status_code=204, summary="Delete a note")
+@router.delete("/{note_id}", operation_id="delete_note", status_code=204, summary="Move a note to the trash")
 async def delete_note(note_id: UUID, session: SessionDep, user: CurrentUserDep) -> Response:
+    # Soft delete (issue #13): the note is stamped and hides; restore brings it back.
     note = await note_accessors.get_note(session, user.id, note_id)
     if note is None:
         raise HTTPException(status_code=404, detail="note_not_found")

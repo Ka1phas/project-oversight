@@ -90,6 +90,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | position | float | manual ordering in lists (fractional indexing) |
 | image / image_mime | BYTEA / str, nullable | phase 2.5 R10: project picture, client-side downscaled before upload; never in JSON responses — `has_image` flag in `ProjectOut`, bytes via `GET /api/projects/{id}/image`, base64 in the export |
 | created_at / updated_at | timestamptz | |
+| deleted_at | timestamptz, nullable | issue #13: trash stamp — set on soft delete, hides the project and its whole package |
 
 ### 4.4 `tasks`
 | Column | Type | Notes |
@@ -110,6 +111,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | recurrence_parent_id | UUID FK tasks, nullable | phase 2: instance generated from a recurring task |
 | calendar_event_uid / calendar_etag / calendar_synced_at | str / str / timestamptz, nullable | phase 3b: CalDAV sync identity; `calendar_synced_at` holds the task's `updated_at` at the last successful push (change detection — sync skips tasks whose `updated_at` has not moved past it, after verifying the event still exists unmodified via GET) |
 | created_at / updated_at / completed_at | timestamptz | |
+| deleted_at | timestamptz, nullable | issue #13: trash stamp — set on soft delete; tasks of a trashed project hide via the parent chain without their own stamp |
 
 ### 4.5 `notes` — progress comments and standalone notes
 | Column | Type | Notes |
@@ -120,6 +122,7 @@ that returns it — phase 4 swaps the dependency's implementation, not the schem
 | task_id | UUID FK tasks, nullable | |
 | body | text (markdown) | progress comments live here |
 | created_at / updated_at | timestamptz | |
+| deleted_at | timestamptz, nullable | issue #13: trash stamp — set on soft delete; notes of a trashed project/task hide via the parent chain |
 
 A note with both parents null is a standalone note. Notes are append-oriented:
 commenting on progress = adding notes to a task/project.
@@ -180,6 +183,7 @@ messages (see §7).
 | `GET/POST /api/tasks`, `GET/PATCH/DELETE /api/tasks/{id}` | task CRUD; list filters: `project_id`, `status`, `category_id`, `priority`, `due_before/after`, `scheduled_before/after` |
 | `PATCH /api/tasks/{id}/position` | kanban move: `{status, position}` — called on drag-and-drop |
 | `GET/POST /api/tasks/{id}/notes`, `PATCH/DELETE /api/notes/{id}` | progress comments |
+| `GET /api/trash`, `POST /api/trash/{kind}/{id}/restore` | issue #13: trash list (purges rows older than 30 days on read) and restore; `kind` is `project`/`task`/`note`. The `DELETE` endpoints above are soft deletes since issue #13 |
 | `GET/POST /api/links`, `PATCH/DELETE /api/links/{id}` | knowledge links; list filters: `project_id`, `task_id` |
 | `GET /api/calendar?from&to` | tasks with `scheduled_at`/`due_date` in range — feeds the calendar view |
 
@@ -317,7 +321,7 @@ generated client; optimistic updates for task moves and check-ins.
 | `/calendar` | month **and week** calendar of scheduled/due tasks (toggle in the header) | `CalendarGrid`, day cell with task chips, click → task detail |
 | `/search` | substring search across tasks, projects, notes; results grouped by type | search form, result rows (task/note → task detail, project → project page) |
 | `/habits` | habit list + today check-in; create/edit in the `HabitForm` modal | `HabitCard` with streak, 30-day rate, 14-day history, done/skipped check-in, edit/archive/delete |
-| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export; phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button |
+| `/settings` | language switch (en/de), theme switch (light/dark/system), category management, Apple Calendar connection + sync button with report (phase 3a/3b), JSON data export, trash with restore (issue #13); phase 4: account | `LocaleSwitcher`, theme radio group, `CalendarConnection`, export button, `TrashList` |
 
 Theming (phase 2.5 R7): `dark:` Tailwind variants key off a `.dark` class on
 `<html>` (`@custom-variant dark` in `index.css`), not the media query. The choice
@@ -422,6 +426,37 @@ Phase 3b implementation notes (push sync + sync button, built):
   section (3c merged into 3b so the feature is testable end-to-end); the report
   shows created/updated/unchanged/deleted/failed plus per-task error codes.
 
+### Trash (issue #13, implemented)
+
+- **Soft delete**: `DELETE /api/projects/{id}`, `/api/tasks/{id}`, `/api/notes/{id}`
+  stamp `deleted_at` instead of removing the row; `updated_at` stays untouched.
+  Habits and categories keep their previous behavior (habit delete stays a hard
+  delete with entry cascade; categories are not trashable).
+- **Package semantics**: a trashed project hides its tasks, notes and links via
+  the parent chain (correlated NOT EXISTS expressions in
+  `packages/py/db/src/db/accessors/_visibility.py`) — they carry no stamp of
+  their own. Restoring the project brings the whole package back; an
+  individually stamped child keeps its stamp and stays hidden.
+- **Trash list** (`GET /api/trash`): stamped rows whose parent chain is currently
+  intact, so every listed row restores effectively. Rows stamped under an
+  already-trashed parent appear once the parent is restored. Purges rows older
+  than 30 days on every read; a startup hook (`lifespan/startup/trash_purge.py`)
+  purges on API start too.
+- **Purge** (`db/accessors/trash.py::purge_expired`): hard-deletes expired rows
+  plus their package (expired project → its tasks, notes, links; expired task →
+  its notes, links), children first so ON DELETE SET NULL never fires mid-purge.
+  Runs across all owners. Recurrence rules orphaned by a purged template are a
+  known limitation (same as the previous hard delete).
+- **Sync**: trashed tasks leave `list_syncable_tasks` (own stamp or trashed
+  project) but stay in `list_synced_tasks`, so the next sync deletes their
+  calendar events and clears the identity; a restored task is re-created on the
+  next sync. This covers the orphan-event case for trashed rows; issue #9
+  (tombstones) remains open for other deletion paths.
+- **Export** still includes trashed rows (a backup is complete); the import
+  (issue #14) decides how to treat them.
+- **UI**: trash section in `/settings` (`TrashList` component) with restore
+  buttons and the final-deletion date per row.
+
 ## 9. Phase 4 — multi-user design notes
 
 - No schema changes: every table already has `owner_id` and all queries are scoped.
@@ -459,3 +494,8 @@ Resolved during design review:
    nothing read back from iCloud); a single user-picked iCloud calendar; only open
    tasks with `scheduled_at` (no `due_date`-only tasks, no series for now); manual
    sync on demand first, periodic later.
+9. Trash (issue #13) — package semantics confirmed: deleting a project trashes its
+   tasks/notes/links with it (restore brings the package back); scope is projects,
+   tasks, notes (habits keep hard delete, categories stay untrashable); the sync
+   treats trashed tasks as deleted (event removed on next sync, recreated on
+   restore); automatic final deletion after 30 days.

@@ -45,7 +45,9 @@ import {
   listProjectNotes,
   listTasks,
   listTaskNotes,
+  listTrash,
   moveTask,
+  restoreTrashItem,
   saveCalendarConnection,
   search,
   setTaskRecurrence,
@@ -131,6 +133,7 @@ export const keys = {
   today: ["today"] as const,
   search: ["search"] as const,
   calendarConnection: ["calendar-connection"] as const,
+  trash: ["trash"] as const,
 };
 
 export const meQuery = queryOptions({
@@ -541,5 +544,31 @@ export const useCompleteTask = () => {
     mutationFn: (taskId: string) =>
       unwrap(completeTask({ path: { task_id: taskId }, throwOnError: true })),
     onSuccess: () => invalidate(keys.tasks, keys.calendar, keys.today),
+  });
+};
+
+/* Issue #13: the trash (soft-deleted projects, tasks, notes). */
+
+export const trashQuery = queryOptions({
+  queryKey: keys.trash,
+  queryFn: () => unwrap(listTrash({ throwOnError: true })),
+});
+
+export const useRestoreTrashItem = () => {
+  const invalidate = useInvalidate();
+  return useMutation({
+    mutationFn: ({ kind, id }: { kind: "project" | "task" | "note"; id: string }) =>
+      unwrap(restoreTrashItem({ path: { kind, item_id: id }, throwOnError: true })),
+    // A restored row can resurface in every view; refresh them all.
+    onSuccess: () =>
+      invalidate(
+        keys.trash,
+        keys.projects,
+        keys.tasks,
+        keys.links,
+        keys.today,
+        keys.calendar,
+        keys.search,
+      ),
   });
 };
