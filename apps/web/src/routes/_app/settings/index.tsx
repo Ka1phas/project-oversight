@@ -4,10 +4,12 @@ import { useQuery } from "@tanstack/react-query";
 import { createFileRoute } from "@tanstack/react-router";
 import { useState } from "react";
 
-import { categoriesQuery, useCreateCategory, useDeleteCategory, useExportData } from "@/api/queries";
+import { categoriesQuery, useCreateCategory, useDeleteCategory, useExportData, useImportData } from "@/api/queries";
 import { CalendarConnection } from "@/components/calendar-connection";
+import { ImportButton } from "@/components/import-button";
 import { ErrorNote, Field, buttonClass, inputClass, secondaryButtonClass } from "@/components/ui";
 import { locales } from "@/i18n/dictionaries";
+import type { MessageKey } from "@/i18n/dictionaries";
 import { useLocale, useT } from "@/i18n/locale";
 import { todayKey } from "@/lib/dates";
 import { useTheme } from "@/theme";
@@ -19,6 +21,14 @@ const themeOptions: { id: Theme; label: "settings.themeSystem" | "settings.theme
   { id: "dark", label: "settings.themeDark" },
 ];
 
+/** The import's refusal codes, mapped to translated headlines; the server's
+ * row report (after the code) is shown raw beneath. */
+const importErrorKeyByCode: Record<string, MessageKey> = {
+  instance_not_empty: "settings.importNotEmpty",
+  unsupported_version: "settings.importBadVersion",
+  invalid_export: "settings.importInvalid",
+};
+
 const SettingsPage = () => {
   const t = useT();
   const { locale, setLocale } = useLocale();
@@ -28,11 +38,16 @@ const SettingsPage = () => {
   const createCategory = useCreateCategory();
   const deleteCategory = useDeleteCategory();
   const exportData = useExportData();
+  const importData = useImportData();
 
   const [name, setName] = useState("");
   const [color, setColor] = useState("#6366f1");
   const [error, setError] = useState<string | null>(null);
   const [exportError, setExportError] = useState<string | null>(null);
+  const [importFile, setImportFile] = useState<File | null>(null);
+  const [importError, setImportError] = useState<string | null>(null);
+  const [importReport, setImportReport] = useState<string | null>(null);
+  const [importDone, setImportDone] = useState(false);
 
   // R8: fetch the JSON backup and hand it to the browser as a download.
   const downloadExport = async () => {
@@ -48,6 +63,34 @@ const SettingsPage = () => {
       URL.revokeObjectURL(url);
     } catch (cause) {
       setExportError(cause instanceof Error ? cause.message : t("errors.saveFailed"));
+    }
+  };
+
+  // Issue #14: read the chosen backup, post it, and surface the server's report.
+  const runImport = async () => {
+    if (importFile === null) {
+      return;
+    }
+    setImportError(null);
+    setImportReport(null);
+    setImportDone(false);
+    let parsed: Record<string, unknown>;
+    try {
+      parsed = JSON.parse(await importFile.text()) as Record<string, unknown>;
+    } catch {
+      setImportError(t("settings.importBadJson"));
+      return;
+    }
+    try {
+      await importData.mutateAsync(parsed);
+      setImportDone(true);
+      setImportFile(null);
+    } catch (cause) {
+      const message = cause instanceof Error ? cause.message : "";
+      const separator = message.indexOf(": ");
+      const code = separator === -1 ? message : message.slice(0, separator);
+      setImportError(t(importErrorKeyByCode[code] ?? "errors.saveFailed"));
+      setImportReport(separator === -1 ? null : message.slice(separator + 2));
     }
   };
 
@@ -140,6 +183,38 @@ const SettingsPage = () => {
             onClick={() => void downloadExport()}
           >
             {t("settings.exportButton")}
+          </button>
+        </div>
+      </section>
+
+      <section className="flex flex-col gap-3">
+        <h2 className="text-lg font-medium">{t("settings.import")}</h2>
+        <p className="text-sm text-gray-500 dark:text-gray-400">{t("settings.importHint")}</p>
+        {importError !== null && <ErrorNote message={importError} />}
+        {importReport !== null && (
+          <p className="text-xs text-gray-500 dark:text-gray-400">{importReport}</p>
+        )}
+        {importDone && (
+          <p className="text-sm text-green-700 dark:text-green-400">{t("settings.importSuccess")}</p>
+        )}
+        <div className="flex flex-wrap items-center gap-3">
+          <ImportButton
+            fileName={importFile?.name ?? null}
+            disabled={importData.isPending}
+            onFileChosen={(file) => {
+              setImportFile(file ?? null);
+              setImportError(null);
+              setImportReport(null);
+              setImportDone(false);
+            }}
+          />
+          <button
+            type="button"
+            className={buttonClass}
+            disabled={importFile === null || importData.isPending}
+            onClick={() => void runImport()}
+          >
+            {t("settings.importStart")}
           </button>
         </div>
       </section>

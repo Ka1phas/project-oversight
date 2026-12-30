@@ -619,6 +619,60 @@
         "title": "HealthResponse",
         "type": "object"
       },
+      "ImportReportOut": {
+        "description": "Per-table row counts of what the import inserted.",
+        "properties": {
+          "categories": {
+            "title": "Categories",
+            "type": "integer"
+          },
+          "habit_entries": {
+            "title": "Habit Entries",
+            "type": "integer"
+          },
+          "habits": {
+            "title": "Habits",
+            "type": "integer"
+          },
+          "links": {
+            "title": "Links",
+            "type": "integer"
+          },
+          "notes": {
+            "title": "Notes",
+            "type": "integer"
+          },
+          "projects": {
+            "title": "Projects",
+            "type": "integer"
+          },
+          "recurrence_rules": {
+            "title": "Recurrence Rules",
+            "type": "integer"
+          },
+          "task_dependencies": {
+            "title": "Task Dependencies",
+            "type": "integer"
+          },
+          "tasks": {
+            "title": "Tasks",
+            "type": "integer"
+          }
+        },
+        "required": [
+          "categories",
+          "projects",
+          "tasks",
+          "notes",
+          "links",
+          "task_dependencies",
+          "recurrence_rules",
+          "habits",
+          "habit_entries"
+        ],
+        "title": "ImportReportOut",
+        "type": "object"
+      },
       "LinkCreate": {
         "properties": {
           "note": {
@@ -3166,6 +3220,49 @@
           }
         },
         "summary": "Report dependency status; always answers 200"
+      }
+    },
+    "/api/import": {
+      "post": {
+        "operationId": "import_data",
+        "requestBody": {
+          "content": {
+            "application/json": {
+              "schema": {
+                "additionalProperties": true,
+                "title": "Payload",
+                "type": "object"
+              }
+            }
+          },
+          "required": true
+        },
+        "responses": {
+          "201": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/ImportReportOut"
+                }
+              }
+            },
+            "description": "Successful Response"
+          },
+          "422": {
+            "content": {
+              "application/json": {
+                "schema": {
+                  "$ref": "#/components/schemas/HTTPValidationError"
+                }
+              }
+            },
+            "description": "Validation Error"
+          }
+        },
+        "summary": "Import a JSON backup into an empty instance",
+        "tags": [
+          "import"
+        ]
       }
     },
     "/api/links": {

@@ -345,6 +345,50 @@ export type HealthResponse = {
 };
 
 /**
+ * ImportReportOut
+ *
+ * Per-table row counts of what the import inserted.
+ */
+export type ImportReportOut = {
+    /**
+     * Categories
+     */
+    categories: number;
+    /**
+     * Habit Entries
+     */
+    habit_entries: number;
+    /**
+     * Habits
+     */
+    habits: number;
+    /**
+     * Links
+     */
+    links: number;
+    /**
+     * Notes
+     */
+    notes: number;
+    /**
+     * Projects
+     */
+    projects: number;
+    /**
+     * Recurrence Rules
+     */
+    recurrence_rules: number;
+    /**
+     * Task Dependencies
+     */
+    task_dependencies: number;
+    /**
+     * Tasks
+     */
+    tasks: number;
+};
+
+/**
  * LinkCreate
  */
 export type LinkCreate = {
@@ -1747,6 +1791,36 @@ export type HealthResponses = {
 };
 
 export type HealthResponse2 = HealthResponses[keyof HealthResponses];
+
+export type ImportDataData = {
+    /**
+     * Payload
+     */
+    body: {
+        [key: string]: unknown;
+    };
+    path?: never;
+    query?: never;
+    url: '/api/import';
+};
+
+export type ImportDataErrors = {
+    /**
+     * Validation Error
+     */
+    422: HttpValidationError;
+};
+
+export type ImportDataError = ImportDataErrors[keyof ImportDataErrors];
+
+export type ImportDataResponses = {
+    /**
+     * Successful Response
+     */
+    201: ImportReportOut;
+};
+
+export type ImportDataResponse = ImportDataResponses[keyof ImportDataResponses];
 
 export type ListLinksData = {
     body?: never;
